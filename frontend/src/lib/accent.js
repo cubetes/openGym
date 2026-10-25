@@ -97,9 +97,14 @@ export function inkOn(hex) {
 // A grey has no hue to keep, so lightening or darkening it only gives another grey, and one near
 // --label-2 makes every button look switched off. A grey goes further: to text contrast (4.5:1)
 // on the theme, and at least 2:1 away from --label-2.
+//
+// The Apple Watch (watchAccent) draws on plain black and puts small text in the accent (the value
+// being edited, the summary's tick), so it asks for text contrast, 4.5:1, of every colour there,
+// the presets too; its secondary text is about the phone's dark --label-2.
 export const THEMES = {
   dark: { bgs: ['#000000', '#1c1c1e'], min: 3, toward: '#ffffff', label2: ['#8d8d93', '#98989f'] },
   light: { bgs: ['#f2f2f7', '#ffffff'], min: 3, toward: '#000000', label2: ['#85858b', '#8a8a8e'] },
+  watch: { bgs: ['#000000'], min: 4.5, toward: '#ffffff', label2: ['#8d8d93', '#98989f'] },
 }
 // Below this HSL saturation a colour counts as a grey (white, black, #808080, near-whites).
 export const GREY_SAT = 0.25
@@ -196,6 +201,16 @@ export function accentPair(v) {
   if (hex) return { accent: hex, ink: inkOn(hex) }
   const k = typeof v === 'string' && Object.hasOwn(ACCENTS, v) ? v : DEFAULT_ACCENT
   return { accent: ACCENTS[k], ink: ACCENT_INK[k] }
+}
+
+/**
+ * The accent for the Apple Watch and the text colour on it, both '#rrggbb', for a preset key or a
+ * '#rrggbb' value (accentValue's): readable at 4.5:1 on the watch's black (THEMES.watch). Every
+ * preset already is and goes as it is, with black text.
+ */
+export function watchAccent(v) {
+  const accent = readableIn(accentPair(v).accent, 'watch')
+  return { accent, ink: inkOn(accent) }
 }
 
 const CUSTOM_VARS = ['--acc', '--acc-2', '--on-acc', '--knob-ring']

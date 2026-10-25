@@ -1,6 +1,7 @@
 import Foundation
 import HealthKit
 import UIKit
+import SwiftUI
 import UserNotifications
 import WatchConnectivity
 import WatchKit
@@ -42,6 +43,9 @@ final class SessionStore: NSObject, ObservableObject, WCSessionDelegate, UNUserN
     var restHaptics: Bool { state.settings.restHaptics ?? true }
     /// What a workout screen shows (the phone's Settings → Apple Watch).
     var show: WatchShow { state.settings.show ?? WatchShow() }
+    /// The app's accent and the text on it, as the phone sends them; redrawn as soon as they change.
+    var accent: Color { Color(state.settings.accentColors.accent) }
+    var accentInk: Color { Color(state.settings.accentColors.ink) }
 
     /* ---------- the app's language, not the watch's ---------- */
 
@@ -977,6 +981,8 @@ final class SessionStore: NSObject, ObservableObject, WCSessionDelegate, UNUserN
             }
             // CI: the watch in another language than its own (the app's, as the phone sends it).
             if let lang = SessionStore.argument("-OpenGymWatchLang") { self.state.settings.lang = lang }
+            // CI: another accent ("#rrggbb", as the phone sends it; the ink falls back to black).
+            if let hex = SessionStore.argument("-OpenGymWatchAccent") { self.state.settings.accent = hex }
             if let show = SessionStore.argument("-OpenGymWatchShow") {
                 // "all": every optional thing on, for a look at the fullest screen.
                 if show == "all" { self.state.settings.show = WatchShow(clip: true, hr: true, last: true, elapsed: true, kcal: true, next: true, rest: "ring") }

@@ -140,6 +140,38 @@ struct WatchSettings: Codable, Equatable {
     var show: WatchShow?
     /// The effort the profile logs per set, "rpe" or "rir"; nil: none (no effort tile).
     var effort: String?
+    /// The app's accent, "#rrggbb", already readable on black (frontend lib/accent.js watchAccent).
+    var accent: String?
+    /// The text colour on the accent, "#rrggbb".
+    var accentInk: String?
+
+    /// The accent and its ink to draw: the phone's, or the default green with black (an older
+    /// phone, or a value that is not a colour). Black is the ink when only the ink is unusable:
+    /// the phone sends accents at 4.5:1 on black, so black reads on every one of them.
+    var accentColors: (accent: HexColor, ink: HexColor) {
+        guard let a = HexColor(hex: accent) else { return (.green, .black) }
+        return (a, HexColor(hex: accentInk) ?? .black)
+    }
+}
+
+/// A colour as the phone sends it, "#rrggbb", 0…1 per channel.
+struct HexColor: Equatable {
+    var r: Double
+    var g: Double
+    var b: Double
+
+    static let black = HexColor(r: 0, g: 0, b: 0)
+    /// The app's default accent (frontend lib/format.js ACCENTS.lime, index.css --green dark).
+    static let green = HexColor(r: 0x30 / 255, g: 0xd1 / 255, b: 0x58 / 255)
+}
+
+extension HexColor {
+    /// "#" and six hex digits, either case; nil for anything else.
+    init?(hex: String?) {
+        guard let hex, hex.utf8.count == 7, hex.first == "#", hex.dropFirst().allSatisfy(\.isHexDigit),
+              let n = UInt32(hex.dropFirst(), radix: 16) else { return nil }
+        self.init(r: Double(n >> 16 & 0xff) / 255, g: Double(n >> 8 & 0xff) / 255, b: Double(n & 0xff) / 255)
+    }
 }
 
 /// What a workout screen shows. Each nil means its default.

@@ -33,7 +33,6 @@ struct OpenGymWatchApp: App {
         WindowGroup {
             RootView()
                 .environmentObject(delegate.store)
-                .tint(Theme.accent)
                 .background(Color.black)
                 .modifier(DemoEnvironment())
         }
@@ -69,13 +68,16 @@ struct DemoEnvironment: ViewModifier {
 }
 
 enum Theme {
-    /// The app's default accent (frontend/src/index.css --green, dark).
-    static let accent = Color(red: 0x30 / 255, green: 0xd1 / 255, blue: 0x58 / 255)
     /// Warm-up sets (the app's --orange).
     static let warmup = Color(red: 1, green: 0x9f / 255, blue: 0x0a / 255)
     static let dim = Color.white.opacity(0.14)
     /// The smallest a thing a finger has to hit may be.
     static let tap: CGFloat = 44
+}
+
+extension Color {
+    /// The phone's accent (SessionStore.accent; the default green in WatchCore's HexColor).
+    init(_ c: HexColor) { self.init(red: c.r, green: c.g, blue: c.b) }
 }
 
 func formatNumber(_ v: Double) -> String {
@@ -114,6 +116,7 @@ struct RootView: View {
                 store.show(entry: store.workout?.entries.count ?? 0)
             }
         }
+        .tint(store.accent)
         // Any touch: the rest-over alarm was noticed (it would tap once more otherwise).
         .simultaneousGesture(TapGesture().onEnded { store.ackRestOver() })
         // The complication's Start: today's workout, when none runs yet.
@@ -169,6 +172,7 @@ struct RoundButton: View {
     /// The label under the button, said in words (on by default: "Done" under the check).
     var caption = true
     let action: () -> Void
+    @EnvironmentObject var store: SessionStore
     @Environment(\.isLuminanceReduced) private var dimmed
 
     var body: some View {
@@ -176,15 +180,15 @@ struct RoundButton: View {
             Button(action: action) {
                 Image(systemName: systemImage)
                     .font(.system(size: size * 0.44, weight: .heavy))
-                    .foregroundStyle(dimmed ? Theme.accent : Color.black)
+                    .foregroundStyle(dimmed ? store.accent : store.accentInk)
                     .frame(width: size, height: size)
-                    .background(Circle().fill(dimmed ? Color.clear : Theme.accent))
-                    .overlay(Circle().stroke(Theme.accent, lineWidth: dimmed ? 2 : 0))
+                    .background(Circle().fill(dimmed ? Color.clear : store.accent))
+                    .overlay(Circle().stroke(store.accent, lineWidth: dimmed ? 2 : 0))
             }
             .buttonStyle(.plain)
             .accessibilityLabel(label)
             // The word under it in the accent too, so Done reads as the one thing to press.
-            if caption { label.font(.caption2.weight(.bold)).foregroundStyle(dimmed ? Color.secondary : Theme.accent).lineLimit(1) }
+            if caption { label.font(.caption2.weight(.bold)).foregroundStyle(dimmed ? Color.secondary : store.accent).lineLimit(1) }
         }
     }
 }
@@ -233,10 +237,10 @@ struct CountdownView: View {
                 let n = max(1, Countdown.number(at: ctx.date.timeIntervalSince(from)))
                 Button { store.startNow() } label: {
                     ZStack {
-                        CountdownRing(start: from, end: from.addingTimeInterval(Double(Countdown.seconds)))
+                        CountdownRing(start: from, end: from.addingTimeInterval(Double(Countdown.seconds)), color: store.accent)
                         Text(verbatim: "\(n)")
                             .font(.system(size: 64, weight: .bold, design: .rounded).monospacedDigit())
-                            .foregroundStyle(Theme.accent)
+                            .foregroundStyle(store.accent)
                     }
                     .aspectRatio(1, contentMode: .fit)
                     .contentShape(Circle())
@@ -307,7 +311,7 @@ struct IdleView: View {
             let fresh = !store.heardFromPhone && store.ready == nil
             VStack(spacing: 10) {
                 OpenGymLogo()
-                    .fill(Theme.accent)
+                    .fill(store.accent)
                     .frame(width: 60, height: 30)
                     .accessibilityHidden(true)
                 Text(fresh ? LocalizedStringKey("Not synced yet") : LocalizedStringKey("No workout running"))
@@ -588,7 +592,7 @@ struct EffortButton: View {
 extension Effort {
     /// The phone's band colours (index.css --purple … --green, then the accent's soft tone).
     static func color(_ kind: String, _ value: Double) -> Color {
-        [Color.purple, .red, .orange, .yellow, Theme.accent, .teal][band(kind, value)]
+        [Color.purple, .red, .orange, .yellow, Color(HexColor.green), .teal][band(kind, value)]
     }
 }
 
@@ -702,7 +706,7 @@ struct ValueEditor: View {
         return Effort.value(kind, at: Int(value.rounded())).map(formatNumber) ?? "–"
     }
     private var shownColor: Color {
-        guard field == .effort else { return Theme.accent }
+        guard field == .effort else { return store.accent }
         return Effort.value(kind, at: Int(value.rounded())).map { Effort.color(kind, $0) } ?? .secondary
     }
 
@@ -745,10 +749,12 @@ struct ValueEditor: View {
                 Text(verbatim: "± \(formatNumber(step)) \(unit)").font(.system(size: 10)).foregroundStyle(.secondary)
             }
             Spacer(minLength: 2)
+            // White label (also on weigh-in and summary): it sits on a dim platter of the accent, not
+            // on black, where a label in the accent can fall under 4.5:1.
             Button { save(); dismiss() } label: {
-                Text("Done").font(.body.weight(.semibold)).frame(maxWidth: .infinity, minHeight: Theme.tap)
+                Text("Done").font(.body.weight(.semibold)).foregroundStyle(.white).frame(maxWidth: .infinity, minHeight: Theme.tap)
             }
-            .tint(Theme.accent)
+            .tint(store.accent)
         }
         .padding(.horizontal, 2)
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
@@ -838,9 +844,9 @@ struct WeighInView: View {
                     store.bodyWeight = WeighIn.join(whole: q.whole, tenth: q.tenth)
                 }
                 Button { store.finishWeighIn(save: true) } label: {
-                    Text("Save & start workout").font(.body.weight(.semibold)).frame(maxWidth: .infinity, minHeight: Theme.tap)
+                    Text("Save & start workout").font(.body.weight(.semibold)).foregroundStyle(.white).frame(maxWidth: .infinity, minHeight: Theme.tap)
                 }
-                .tint(Theme.accent)
+                .tint(store.accent)
                 Button { store.finishWeighIn(save: false) } label: {
                     Text("Start without weighing in").font(.footnote).frame(maxWidth: .infinity, minHeight: Theme.tap)
                 }
@@ -863,7 +869,7 @@ struct WeighInView: View {
         let on = part == which
         return Text(verbatim: text)
             .font(.system(size: which == .whole ? size : size * 0.8, weight: .semibold, design: .rounded).monospacedDigit())
-            .foregroundStyle(on ? Theme.accent : Color.white)
+            .foregroundStyle(on ? store.accent : Color.white)
             .contentTransition(.numericText())
             .padding(.horizontal, 4)
             .frame(minWidth: Theme.tap * 0.7, minHeight: Theme.tap)
@@ -958,7 +964,7 @@ struct FinishPage: View {
 struct CountdownRing: View {
     let start: Date
     let end: Date
-    var color: Color = Theme.accent
+    let color: Color
     @Environment(\.isLuminanceReduced) private var dimmed
 
     var body: some View {
@@ -989,7 +995,7 @@ struct RestView: View {
         VStack(spacing: 2) {
             ZStack {
                 if store.show.restRing {
-                    CountdownRing(start: store.restStartedAt ?? end.addingTimeInterval(-90), end: end)
+                    CountdownRing(start: store.restStartedAt ?? end.addingTimeInterval(-90), end: end, color: store.accent)
                 }
                 VStack(spacing: 1) {
                     Text("Rest").font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
@@ -1088,7 +1094,7 @@ struct SummaryView: View {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 6) {
                     Image(systemName: summary.endedOnPhone ? "iphone" : "checkmark.circle.fill")
-                        .foregroundStyle(Theme.accent)
+                        .foregroundStyle(store.accent)
                         .accessibilityHidden(true)
                     Text(summary.endedOnPhone ? LocalizedStringKey("Ended on your iPhone") : LocalizedStringKey("Workout saved"))
                         .font(.system(.headline, design: .rounded))
@@ -1125,9 +1131,9 @@ struct SummaryView: View {
                         .foregroundStyle(.secondary)
                 }
                 Button { store.closeSummary() } label: {
-                    Text("Done").frame(maxWidth: .infinity, minHeight: Theme.tap)
+                    Text("Done").foregroundStyle(.white).frame(maxWidth: .infinity, minHeight: Theme.tap)
                 }
-                .tint(Theme.accent)
+                .tint(store.accent)
                 .padding(.top, 4)
                 .id("done")
             }

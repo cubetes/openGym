@@ -29,6 +29,7 @@ import { todayISO, exerciseNameText } from './format.js'
 import { sanitizeHr } from './heart-rate.js'
 import { readWatchPrefs, settingsForWatch, writeWatchStatus, onWatchPrefs } from './watch-settings.js'
 import { plannedType } from './health-connect.js'
+import { accentValue, watchAccent } from './accent.js'
 
 export const SNAPSHOT_VERSION = 1
 const APPLIED_KEY = 'gym_watch_applied'
@@ -469,19 +470,24 @@ export function discardedFor (now = Date.now()) {
 
 /**
  * What the watch takes from the app beyond its own settings: the app's language (the watch shows
- * its words in it, whatever the watch itself is set to), and whether a workout starts with the
- * weigh-in (Settings → During a workout) with the last body weight to start the crown from.
+ * its words in it, whatever the watch itself is set to), whether a workout starts with the
+ * weigh-in (Settings → During a workout) with the last body weight to start the crown from, and
+ * the accent with the text colour on it (lib/accent.js watchAccent). A watch app from before the
+ * accent ignores those two and stays green.
  */
 export function watchExtras (S) {
   let lang = 'en'
   try { lang = baseLang(getLang()) || 'en' } catch { lang = 'en' }
   const bw = Array.isArray(S?.bodyweight) && S.bodyweight.length ? S.bodyweight[S.bodyweight.length - 1] : null
+  const { accent, ink } = watchAccent(accentValue(S))
   return {
     lang,
     weighIn: S?.weighIn !== false,
     ...(bw && num(bw.w) ? { lastBw: num(bw.w) } : {}),
     // the effort scale the profile logs ('rpe' or 'rir'): the watch's set page offers it then
     ...(EFFORT[effortOf(S)] ? { effort: effortOf(S) } : {}),
+    accent,
+    accentInk: ink,
   }
 }
 

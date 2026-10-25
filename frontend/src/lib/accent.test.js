@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { ACCENTS } from './format.js'
 import {
   cleanHex, sanitizeAccent, accentKey, accentValue, contrast, inkOn, readableIn, adjustedIn,
-  customAccentVars, accentPair, applyAccent, applyTintFallback, THEMES, isGrey, inkOnBoth, mix, GREY_TEXT, GREY_GAP,
+  customAccentVars, accentPair, watchAccent, applyAccent, applyTintFallback, THEMES, isGrey, inkOnBoth, mix, GREY_TEXT, GREY_GAP,
 } from './accent.js'
 import { mergeStates, stampChange } from './sync-merge.js'
 
@@ -205,6 +205,38 @@ describe('the native countdown colours', () => {
     expect(accentPair('#ffd60a')).toEqual({ accent: '#ffd60a', ink: '#000000' })
     expect(accentPair('nonsense')).toEqual({ accent: ACCENTS.lime, ink: '#000000' })
     expect(accentPair(undefined)).toEqual({ accent: ACCENTS.lime, ink: '#000000' })
+  })
+})
+
+describe('the Apple Watch accent', () => {
+  // The watch draws on black and puts small text in the accent, so 4.5:1 there, not the phone's 3:1.
+  it('sends every preset as its dark shade, with black text on it', () => {
+    for (const [k, hex] of Object.entries(ACCENTS)) expect(watchAccent(k), k).toEqual({ accent: hex, ink: '#000000' })
+  })
+  it('lightens a navy until it reads at 4.5:1 on black, still a blue', () => {
+    const { accent, ink } = watchAccent('#1f3a93')
+    expect(accent).not.toBe('#1f3a93')
+    expect(contrast(accent, '#000000')).toBeGreaterThanOrEqual(4.5)
+    const [r, g, b] = [1, 3, 5].map(i => parseInt(accent.slice(i, i + 2), 16))
+    expect(b).toBeGreaterThan(Math.max(r, g))
+    expect(ink).toBe('#000000')
+  })
+  it('every own colour reaches 4.5:1 on black, and its text reads on it', () => {
+    for (let i = 0; i < 600; i++) {
+      const hex = '#' + Math.floor((i * 2654435761) % 0xffffff).toString(16).padStart(6, '0')
+      const { accent, ink } = watchAccent(hex)
+      expect(contrast(accent, '#000000'), hex).toBeGreaterThanOrEqual(4.5)
+      expect(contrast(accent, ink), hex).toBeGreaterThanOrEqual(4.5)
+    }
+  })
+  it('puts white text on an accent where white reads better', () => {
+    const { accent, ink } = watchAccent('#5856d6')
+    expect(contrast(accent, '#ffffff')).toBeGreaterThan(contrast(accent, '#000000'))
+    expect(ink).toBe('#ffffff')
+  })
+  it('sends the default green for anything that is not an accent', () => {
+    for (const bad of [undefined, null, 'nonsense', '#abc', 'url(x)', 123, {}])
+      expect(watchAccent(bad), String(bad)).toEqual({ accent: ACCENTS.lime, ink: '#000000' })
   })
 })
 

@@ -223,6 +223,8 @@ jobs:
             shot "lang-de-rest" rest -OpenGymWatchLang de
             shot "show-all" set -OpenGymWatchShow all
             shot "rest-plain" rest -OpenGymWatchShow plain
+            # The user's own accent as the phone sends it (a navy, made readable on black).
+            shot "accent" set -OpenGymWatchAccent "#5272da"
             # The largest text size (accessibility XXXL) on the screens with the most on them.
             for screen in set side edit-weight weighin rest hold summary summary-end; do
               shot "ax-$screen" "$screen" -OpenGymWatchAX

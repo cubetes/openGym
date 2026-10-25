@@ -162,8 +162,19 @@ describe('the weigh-in from the watch', () => {
   it('the watch is told the app\'s language, whether to ask, and the last weight', async () => {
     const { watchExtras } = await import('./watch-sync.js')
     expect(watchExtras({ weighIn: false, bodyweight: [{ d: '2026-10-01', w: 80 }, { d: '2026-10-10', w: 79.5 }] }))
-      .toEqual({ lang: 'en', weighIn: false, lastBw: 79.5 })
-    expect(watchExtras({})).toEqual({ lang: 'en', weighIn: true })
+      .toEqual({ lang: 'en', weighIn: false, lastBw: 79.5, accent: '#30d158', accentInk: '#000000' })
+    expect(watchExtras({})).toEqual({ lang: 'en', weighIn: true, accent: '#30d158', accentInk: '#000000' })
+  })
+
+  it('the watch is told the accent, the user\'s own colour made readable on black', async () => {
+    const { watchExtras } = await import('./watch-sync.js')
+    expect(watchExtras({ accent: 'sky' })).toMatchObject({ accent: '#0a84ff', accentInk: '#000000' })
+    const own = watchExtras({ accent: 'custom', accentCustom: '#1f3a93' })
+    expect(own.accent).toMatch(/^#[0-9a-f]{6}$/)
+    expect(own.accent).not.toBe('#1f3a93')
+    expect(own.accentInk).toBe('#000000')
+    // 'custom' without a usable colour is the default, as on the phone (accentKey)
+    expect(watchExtras({ accent: 'custom', accentCustom: 'red' })).toMatchObject({ accent: '#30d158', accentInk: '#000000' })
   })
 })
 

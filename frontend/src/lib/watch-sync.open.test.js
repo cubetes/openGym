@@ -174,6 +174,23 @@ describe('startWatchSync', () => {
     } finally { vi.useRealTimers() }
   })
 
+  it('tells the watch the accent, and again as soon as it changes', async () => {
+    vi.useFakeTimers()
+    try {
+      const b = bridge()
+      _setWatchPluginForTest(b)
+      const st = store({ S: { ...S0, accent: 'gold' } })
+      const stop = await startWatchSync({ useStore: st, useUI: ui })
+      await vi.runAllTimersAsync()
+      const sent = () => JSON.parse(b.sendSnapshot.mock.calls.at(-1)[0].json).settings
+      expect(sent()).toMatchObject({ accent: '#ffd60a', accentInk: '#000000' })
+      st.setState({ S: { ...S0, accent: 'violet' }, ready: true })
+      await vi.runAllTimersAsync()
+      expect(sent()).toMatchObject({ accent: '#bf5af2', accentInk: '#000000' })
+      stop()
+    } finally { vi.useRealTimers() }
+  })
+
   it('tells the watch the phone\'s Apple Health switch, and again when it changes', async () => {
     vi.useFakeTimers()
     try {
