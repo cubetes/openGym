@@ -206,6 +206,19 @@ const OWN = {
   'Opens openGym.': {
     de: 'Öffnet openGym.', fr: 'Ouvre openGym.', es: 'Abre openGym.', it: 'Apre openGym.', 'pt-PT': 'Abre o openGym.', 'pt-BR': 'Abre o openGym.', pl: 'Otwiera openGym.', hu: 'Megnyitja az openGymet.', tr: 'openGym’i açar.', ru: 'Открывает openGym.', uk: 'Відкриває openGym.', ar: 'يفتح openGym.', hi: 'openGym खोलता है।', bn: 'openGym খোলে।', th: 'เปิด openGym', ko: 'openGym을 열어요.', 'zh-Hans': '打开 openGym。', 'zh-Hant': '打開 openGym。',
   },
+  // The Pulse and Effort pages of Metrics.
+  'avg': {
+    de: 'Ø', fr: 'moy.', es: 'media', it: 'media', 'pt-PT': 'média', 'pt-BR': 'média', pl: 'śr.', hu: 'átl.', tr: 'ort.', ru: 'ср.', uk: 'сер.', ar: 'المتوسط', hi: 'औसत', bn: 'গড়', th: 'เฉลี่ย', ko: '평균', 'zh-Hans': '平均', 'zh-Hant': '平均',
+  },
+  'max': {
+    de: 'max.', fr: 'max', es: 'máx.', it: 'max', 'pt-PT': 'máx.', 'pt-BR': 'máx.', pl: 'maks.', hu: 'max', tr: 'maks.', ru: 'макс.', uk: 'макс.', ar: 'الأقصى', hi: 'अधिकतम', bn: 'সর্বোচ্চ', th: 'สูงสุด', ko: '최고', 'zh-Hans': '最高', 'zh-Hant': '最高',
+  },
+  'avg recovery': {
+    de: 'Ø Erholung', fr: 'récup. moy.', es: 'recuperación media', it: 'recupero medio', 'pt-PT': 'recuperação média', 'pt-BR': 'recuperação média', pl: 'śr. regeneracja', hu: 'átl. regeneráció', tr: 'ort. toparlanma', ru: 'ср. восстановление', uk: 'сер. відновлення', ar: 'متوسط التعافي', hi: 'औसत रिकवरी', bn: 'গড় রিকভারি', th: 'การฟื้นตัวเฉลี่ย', ko: '평균 회복', 'zh-Hans': '平均恢复', 'zh-Hant': '平均恢復',
+  },
+  'No effort rated yet': {
+    de: 'Noch keine Anstrengung bewertet', fr: 'Aucun effort noté', es: 'Aún sin esfuerzo valorado', it: 'Nessuno sforzo valutato', 'pt-PT': 'Ainda sem esforço avaliado', 'pt-BR': 'Nenhum esforço avaliado', pl: 'Brak ocenionego wysiłku', hu: 'Még nincs értékelt erőfeszítés', tr: 'Henüz çaba puanlanmadı', ru: 'Усилие ещё не оценено', uk: 'Зусилля ще не оцінено', ar: 'لم يُقيَّم أي جهد بعد', hi: 'अभी कोई प्रयास रेट नहीं हुआ', bn: 'এখনো কোনো পরিশ্রম রেট করা হয়নি', th: 'ยังไม่ได้ให้คะแนนความหนัก', ko: '아직 평가한 강도가 없어요', 'zh-Hans': '尚未评定强度', 'zh-Hant': '尚未評定強度',
+  },
   // Finish workout is a one-second hold: this is the line under it.
   'Hold to finish': {
     de: 'Zum Beenden gedrückt halten', fr: 'Maintiens pour terminer', es: 'Mantén pulsado para terminar', it: 'Tieni premuto per terminare',

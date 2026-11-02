@@ -989,7 +989,12 @@ final class SessionStore: NSObject, ObservableObject, WCSessionDelegate, UNUserN
     static var demoOpensOverview: Bool { ["overview", "finish", "finish-hold", "finish-hold-full", "discard"].contains(demoScreen ?? "") }
 
     /// CI: the screens that open on the Metrics page.
-    static var demoOpensMetrics: Bool { demoScreen?.hasPrefix("metrics") == true }
+    static var demoOpensMetrics: Bool { ["metrics", "pulse", "effort"].contains { demoScreen?.hasPrefix($0) == true } }
+
+    /// CI: the part of the Metrics stack the demo opens on ("pulse…", "effort…").
+    static var demoMetricsPart: MetricsStack.Part {
+        demoScreen?.hasPrefix("pulse") == true ? .pulse : demoScreen?.hasPrefix("effort") == true ? .effort : .summary
+    }
 
     /// One screen of the demo workout (demoJSON: every kind of set), as CI photographs it.
     private func startDemo() {
@@ -1011,7 +1016,7 @@ final class SessionStore: NSObject, ObservableObject, WCSessionDelegate, UNUserN
                 // The Pull-up done, so the Overview shows all three states.
                 for si in 0..<2 { self.state.workout?.entries[2].sets[si].done = true }
                 if screen != "overview" { self.state.entryIndex = self.workout?.entries.count ?? 0 }
-            case _ where screen.hasPrefix("metrics"):
+            case _ where ["metrics", "pulse", "effort"].contains(where: screen.hasPrefix):
                 // The Bench and the Pull-up done (5 of 13 sets, 1,670 kg), 52 minutes in. -early: nothing done, 42 s in.
                 let early = screen == "metrics-early"
                 if !early {
@@ -1023,8 +1028,27 @@ final class SessionStore: NSObject, ObservableObject, WCSessionDelegate, UNUserN
                 }
                 if screen == "metrics-lb" { self.state.workout?.unit = "lb" }
                 self.workoutSeenAt = Date().addingTimeInterval(early ? -42 : screen == "metrics-big" ? -3913 : -3133)
-                let none = screen == "metrics-wait" || screen == "metrics-nohealth"
-                self.health.demo(heartRate: none ? nil : early ? 96 : 128, calories: none ? nil : early ? 3 : 312, running: screen != "metrics-nohealth")
+                let none = screen == "metrics-wait" || screen == "metrics-nohealth" || screen == "pulse-wait"
+                // Five sets ticked 450 s apart; the heart rate peaks at each, falls ~19 bpm in the minute after, then climbs back.
+                let t0 = Date().addingTimeInterval(early ? -42 : screen == "metrics-big" ? -3913 : -3133)
+                var readings: [(Date, Double)] = []
+                if !early && !none {
+                    for s in stride(from: 0, to: 3133, by: 5) {
+                        let p = Double(((s - 300) % 450 + 450) % 450)
+                        let hr = p < 60 ? 150 - 25 * (1 - exp(-p / 40)) : p < 390 ? 130 - (p - 60) / 330 * 20 : 110 + (p - 390) / 60 * 40
+                        readings.append((t0.addingTimeInterval(Double(s)), hr + 2 * sin(Double(s))))
+                    }
+                    let done = [(0, 1), (0, 2), (0, 3), (2, 0), (2, 1)]
+                    for (k, d) in done.enumerated() { self.state.workout?.entries[d.0].sets[d.1].at = t0.addingTimeInterval(300 + Double(k) * 450).timeIntervalSince1970 * 1000 }
+                }
+                self.health.demo(heartRate: none ? nil : early ? 96 : 128, calories: none ? nil : early ? 3 : 312, running: screen != "metrics-nohealth", readings: readings)
+                if screen.hasPrefix("effort") {
+                    self.state.settings.effort = SessionStore.argument("-OpenGymWatchEffort") ?? "rir"
+                    if screen != "effort-empty", let w = self.state.workout {
+                        let v: [Double] = self.state.settings.effort == "rpe" ? [8, 7.5, 8.5, 7] : [2, 2.5, 1.5, 3]
+                        self.state.efforts = Dictionary(uniqueKeysWithValues: zip(w.entries, v).map { (SessionCore.key($0.id, 0), $1) })
+                    }
+                }
                 if screen == "metrics-hrhidden" { self.state.settings.show = WatchShow(hr: false) }
             case "weighin":
                 self.bodyWeight = 81.4

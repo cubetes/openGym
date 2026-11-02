@@ -490,7 +490,7 @@ struct SessionScreen: View {
                 }
                 .animation(reduceMotion || dimmed ? nil : .easeInOut(duration: 0.2), value: end != nil)
                 .tag(Page.set)
-                MetricsPage(health: store.health, front: page == .metrics && scenePhase == .active).tag(Page.metrics)
+                MetricsStack(health: store.health, front: page == .metrics && scenePhase == .active).tag(Page.metrics)
             }
             // PageTabViewStyle, not .page(...): that one draws the pages too wide.
             .tabViewStyle(PageTabViewStyle(indexDisplayMode: dimmed || end != nil ? .never : .automatic))
@@ -1314,6 +1314,181 @@ struct MetricsPage: View {
         // Under the clock's bottom (35 pt); the clock is at the right, so the hero would fit beside it, but not 1:05:25 at AX.
         .padding(.top, 26)
         // Pinned top-left: a page proposes no height, so a plain frame would centre the rows and every state would shift them.
+        .frame(width: g.size.width, height: g.size.height, alignment: .topLeading) }
+        .ignoresSafeArea(edges: .top)
+    }
+}
+
+/// Metrics is a vertical stack: Summary, Pulse, Effort. The Crown or a vertical swipe moves it (the system's
+/// page dots); sideways still goes to the neighbouring pages. Wrist down: back to the Summary.
+struct MetricsStack: View {
+    enum Part { case summary, pulse, effort }
+    @EnvironmentObject var store: SessionStore
+    @ObservedObject var health: WorkoutManager
+    /// This page is in front and awake.
+    let front: Bool
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var part = SessionStore.demoMetricsPart
+    /// Like the Summary's heart row: Health on and the heart rate shown.
+    private var hasPulse: Bool { health.running && store.show.showHr }
+
+    var body: some View {
+        TabView(selection: $part) {
+            MetricsPage(health: health, front: front && part == .summary).tag(Part.summary)
+            if hasPulse { PulsePage(health: health, front: front && part == .pulse).tag(Part.pulse) }
+            EffortPage().tag(Part.effort)
+        }
+        .tabViewStyle(.verticalPage)
+        .onChange(of: scenePhase) { _, p in if p != .active { part = .summary } }
+        .onChange(of: hasPulse) { _, on in if !on && part == .pulse { part = .summary } }
+    }
+}
+
+/// Today's heart rate: the reading, the line of the whole workout, the recovery between sets, average and top.
+struct PulsePage: View {
+    @EnvironmentObject var store: SessionStore
+    @ObservedObject var health: WorkoutManager
+    let front: Bool
+    @Environment(\.isLuminanceReduced) private var dimmed
+    @ScaledMetric(relativeTo: .largeTitle) private var heroScaled: CGFloat = 40
+    @ScaledMetric(relativeTo: .title) private var recScaled: CGFloat = 22
+    @ScaledMetric(relativeTo: .headline) private var statScaled: CGFloat = 16
+    @ScaledMetric(relativeTo: .caption) private var unitScaled: CGFloat = 12
+
+    var body: some View {
+        if front {
+            TimelineView(.periodic(from: .now, by: 1)) { ctx in content(ctx.date) }
+        } else {
+            content(Date())
+        }
+    }
+
+    private func content(_ now: Date) -> some View {
+        let samples = health.heartSamples.filter { $0.1 > 0 }
+        let hr = Metrics.heart(health.heartRate, at: health.heartAt, now: now)
+        let ends = (store.workout?.entries ?? []).flatMap { $0.sets.compactMap { $0.done ? $0.at : nil } }
+        let rec = Metrics.averageRecovery(samples, rests: Metrics.rests(setEnds: ends, now: now))
+        let avg = samples.isEmpty ? nil : Int((samples.map(\.1).reduce(0, +) / Double(samples.count)).rounded())
+        let top = samples.map(\.1).max().map { Int($0.rounded()) }
+        let none = "‒‒‒"
+        let unit = min(unitScaled, 13)
+        let red = Theme.ink(.red, dimmed), white = Theme.ink(.white, dimmed)
+        return GeometryReader { g in VStack(alignment: .leading, spacing: 6) {
+            MetricRow(size: min(heroScaled, 44), unitSize: unit, key: hr.map(String.init) ?? none,
+                      value: Text(verbatim: hr.map(String.init) ?? none), color: red,
+                      unit: {
+                HStack(spacing: 2) {
+                    Image(systemName: dimmed ? "heart" : "heart.fill").font(.system(size: unit)).foregroundStyle(red).accessibilityHidden(true)
+                    Text(verbatim: "bpm")
+                }
+            }, label: Text("Heart rate"), spoken: hr.map { Text(verbatim: "\($0)") } ?? Text(verbatim: ""))
+            // Room for the zone chip here (Zones, a later page).
+            Sparkline(points: Metrics.downsample(samples, to: 60), color: red, dot: !dimmed)
+                .frame(height: 34).padding(.vertical, 2)
+                .accessibilityHidden(true)
+            MetricRow(size: min(recScaled, 26), unitSize: unit, key: rec.map { "\($0.bpm)" } ?? none,
+                      value: Text(verbatim: rec.map { ($0.partial ? "~" : "") + "\($0.bpm)" } ?? none),
+                      color: Theme.ink(Theme.accent, dimmed),
+                      unit: {
+                HStack(spacing: 2) {
+                    Image(systemName: "arrow.down").font(.system(size: unit, weight: .bold)).accessibilityHidden(true)
+                    Text("avg recovery")
+                }
+            }, label: Text("avg recovery"), spoken: rec.map { Text(verbatim: "\($0.bpm)") } ?? Text(verbatim: ""))
+            HStack(alignment: .lastTextBaseline, spacing: 12) {
+                MetricRow(size: min(statScaled, 18), unitSize: unit, key: avg.map(String.init) ?? none,
+                          value: Text(verbatim: avg.map(String.init) ?? none), color: white,
+                          unit: { Text("avg") }, label: Text("avg"), spoken: avg.map { Text(verbatim: "\($0)") } ?? Text(verbatim: ""))
+                MetricRow(size: min(statScaled, 18), unitSize: unit, key: top.map(String.init) ?? none,
+                          value: Text(verbatim: top.map(String.init) ?? none), color: white,
+                          unit: { Text("max") }, label: Text("max"), spoken: top.map { Text(verbatim: "\($0)") } ?? Text(verbatim: ""))
+            }
+        }
+        .padding(.leading, 12).padding(.trailing, Theme.side + 14).padding(.top, 26)    // clear of the vertical page dots
+        .frame(width: g.size.width, height: g.size.height, alignment: .topLeading) }
+        .ignoresSafeArea(edges: .top)
+    }
+}
+
+/// A line through readings in time order, scaled to its own range. Static: nothing animates, and in Always On no end dot.
+private struct Sparkline: View {
+    let points: [Metrics.Sample]
+    let color: Color
+    let dot: Bool
+
+    var body: some View {
+        GeometryReader { g in
+            if let first = points.first, let last = points.last, points.count > 1 {
+                let t0 = first.0.timeIntervalSinceReferenceDate
+                let span = max(last.0.timeIntervalSinceReferenceDate - t0, 1)
+                let lo = points.map(\.1).min() ?? 0, hi = points.map(\.1).max() ?? 1
+                let range = max(hi - lo, 10)
+                let pad: CGFloat = 4
+                let xy: (Metrics.Sample) -> CGPoint = { p in
+                    CGPoint(x: pad + (g.size.width - 2 * pad) * (p.0.timeIntervalSinceReferenceDate - t0) / span,
+                            y: pad + (g.size.height - 2 * pad) * (1 - (p.1 - lo) / range))
+                }
+                Path { path in
+                    path.move(to: xy(first))
+                    for p in points.dropFirst() { path.addLine(to: xy(p)) }
+                }
+                .stroke(color, style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
+                if dot { Circle().fill(color).frame(width: 7, height: 7).position(xy(last)) }
+            }
+        }
+    }
+}
+
+/// Today's effort: the average, then each exercise with its mean in the phone's colour for it.
+struct EffortPage: View {
+    @EnvironmentObject var store: SessionStore
+    @Environment(\.isLuminanceReduced) private var dimmed
+    @Environment(\.dynamicTypeSize) private var type
+    @ScaledMetric(relativeTo: .title) private var avgScaled: CGFloat = 24
+    @ScaledMetric(relativeTo: .caption) private var unitScaled: CGFloat = 12
+    @ScaledMetric(relativeTo: .footnote) private var nameScaled: CGFloat = 13
+    @ScaledMetric(relativeTo: .headline) private var chipScaled: CGFloat = 15
+
+    private func one(_ v: Double) -> String { ((v * 10).rounded() / 10).formatted(.number.precision(.fractionLength(1))) }
+
+    var body: some View {
+        let e = Metrics.effort(store.state)
+        return GeometryReader { g in VStack(alignment: .leading, spacing: 6) {
+            if let kind = store.effortKind, let avg = e.average {
+                MetricRow(size: min(avgScaled, 28), unitSize: min(unitScaled, 13), key: one(avg), value: Text(verbatim: one(avg)),
+                          color: Theme.ink(Effort.color(kind, avg), dimmed),
+                          unit: { Text(verbatim: Effort.name(kind)) + Text(verbatim: " ") + Text("avg") },
+                          label: Text("Effort"), spoken: Text(verbatim: "\(Effort.name(kind)) \(one(avg))"))
+                // The latest few: a page that scrolls would fight the Crown, which pages the stack.
+                ForEach(e.rows.suffix(type.isAccessibilitySize ? 2 : 4), id: \.id) { r in
+                    let color = Theme.ink(Effort.color(kind, r.value), dimmed)
+                    HStack(spacing: 6) {
+                        Text(verbatim: r.name)
+                            .font(.system(size: min(nameScaled, 16), weight: .bold, design: .rounded))
+                            .foregroundStyle(Theme.ink(.white, dimmed))
+                            .lineLimit(2).minimumScaleFactor(0.8)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        Text(verbatim: one(r.value))
+                            .font(.system(size: min(chipScaled, 18), weight: .heavy, design: .rounded).monospacedDigit())
+                            .foregroundStyle(dimmed ? color : .black)
+                            .padding(.horizontal, 6).frame(minWidth: 38, minHeight: 24)
+                            .background(Capsule().fill(dimmed ? Color.clear : color))
+                            .overlay(Capsule().stroke(color, lineWidth: dimmed ? 1.5 : 0))
+                    }
+                    .padding(.leading, 8).padding(.trailing, 3).padding(.vertical, 3)
+                    .background(RoundedRectangle(cornerRadius: 16).fill(dimmed ? Color.clear : Theme.dim))
+                    .overlay(RoundedRectangle(cornerRadius: 16).stroke(Theme.outline, lineWidth: dimmed ? 1 : 0))
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text(verbatim: r.name))
+                    .accessibilityValue(Text(verbatim: "\(Effort.name(kind)) \(one(r.value))"))
+                }
+            } else {
+                Text("No effort rated yet")
+                    .font(.system(size: min(nameScaled, 16), weight: .bold, design: .rounded))
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .padding(.leading, 12).padding(.trailing, Theme.side + 14).padding(.top, 26)    // clear of the vertical page dots
         .frame(width: g.size.width, height: g.size.height, alignment: .topLeading) }
         .ignoresSafeArea(edges: .top)
     }

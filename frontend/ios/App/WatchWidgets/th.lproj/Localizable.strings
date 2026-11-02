@@ -68,4 +68,8 @@
 "Added weight" = "น้ำหนักเพิ่ม";
 "Your rest, your next set, or today's workout." = "ช่วงพัก เซ็ตถัดไป หรือการฝึกวันนี้";
 "Opens openGym." = "เปิด openGym";
+"avg" = "เฉลี่ย";
+"max" = "สูงสุด";
+"avg recovery" = "การฟื้นตัวเฉลี่ย";
+"No effort rated yet" = "ยังไม่ได้ให้คะแนนความหนัก";
 "Hold to finish" = "กดค้างเพื่อจบ";

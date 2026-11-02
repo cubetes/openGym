@@ -36,6 +36,8 @@ final class WorkoutManager: NSObject, ObservableObject, HKWorkoutSessionDelegate
     private var query: HKAnchoredObjectQuery?
     /// Every reading of the session, by its own time, for each set's and rest's heart rate.
     private var samples: [(Date, Double)] = []
+    /// The same, read-only, for the Pulse page.
+    var heartSamples: [(Date, Double)] { samples }
     private let bpm = HKUnit.count().unitDivided(by: .minute())
     /// A workout to measure (started here or picked up), even before the permission answer.
     private var wanted = false
@@ -335,7 +337,8 @@ final class WorkoutManager: NSObject, ObservableObject, HKWorkoutSessionDelegate
     }
 
     /// CI's screenshots (SessionStore.startDemo): a reading that never goes stale.
-    func demo(heartRate hr: Double?, calories kcal: Double?, running: Bool) {
+    func demo(heartRate hr: Double?, calories kcal: Double?, running: Bool, readings: [(Date, Double)] = []) {
+        samples = readings
         heartRate = hr; heartAt = hr == nil ? nil : .distantFuture; calories = kcal; self.running = running
     }
 

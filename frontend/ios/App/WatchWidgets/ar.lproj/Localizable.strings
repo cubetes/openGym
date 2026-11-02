@@ -68,4 +68,8 @@
 "Added weight" = "وزن إضافي";
 "Your rest, your next set, or today's workout." = "راحتك، أو مجموعتك التالية، أو تمرين اليوم.";
 "Opens openGym." = "يفتح openGym.";
+"avg" = "المتوسط";
+"max" = "الأقصى";
+"avg recovery" = "متوسط التعافي";
+"No effort rated yet" = "لم يُقيَّم أي جهد بعد";
 "Hold to finish" = "اضغط مطولًا للإنهاء";
