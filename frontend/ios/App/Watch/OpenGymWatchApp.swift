@@ -1249,9 +1249,9 @@ struct MetricsPage: View {
     @ScaledMetric(relativeTo: .largeTitle) private var heroScaled: CGFloat = 40
     @ScaledMetric(relativeTo: .title) private var rowScaled: CGFloat = 30
     @ScaledMetric(relativeTo: .caption) private var unitScaled: CGFloat = 12
-    private var hero: CGFloat { min(heroScaled, 44) }
-    private var row: CGFloat { min(rowScaled, 32) }
-    private var unit: CGFloat { min(unitScaled, 13) }
+    private var hero: CGFloat { min(heroScaled, 52) }
+    private var row: CGFloat { min(rowScaled, 38) }
+    private var unit: CGFloat { min(unitScaled, 16) }
 
     var body: some View {
         if front {
@@ -1334,12 +1334,12 @@ struct MetricsStack: View {
 
     var body: some View {
         TabView(selection: $part) {
-            MetricsPage(health: health, front: front && part == .summary).tag(Part.summary)
-            if hasPulse { PulsePage(health: health, front: front && part == .pulse).tag(Part.pulse) }
-            EffortPage().tag(Part.effort)
+            MetricsPage(health: health, front: front && part == .summary).modifier(DemoEnvironment()).tag(Part.summary)
+            if hasPulse { PulsePage(health: health, front: front && part == .pulse).modifier(DemoEnvironment()).tag(Part.pulse) }
+            EffortPage().modifier(DemoEnvironment()).tag(Part.effort)
         }
         .tabViewStyle(.verticalPage)
-        .modifier(DemoEnvironment())    // CI: the pager does not pass Always On down to its pages
+        // CI: the pager does not pass Always On or the text size down to its pages, so each page takes DemoEnvironment itself
         .onChange(of: scenePhase) { _, p in if p != .active { part = .summary } }
         .onChange(of: hasPulse) { _, on in if !on && part == .pulse { part = .summary } }
     }
@@ -1372,10 +1372,10 @@ struct PulsePage: View {
         let avg = samples.isEmpty ? nil : Int((samples.map(\.1).reduce(0, +) / Double(samples.count)).rounded())
         let top = samples.map(\.1).max().map { Int($0.rounded()) }
         let none = "‒‒‒"
-        let unit = min(unitScaled, 13)
+        let unit = min(unitScaled, 16)
         let red = Theme.ink(.red, dimmed), white = Theme.ink(.white, dimmed)
         return GeometryReader { g in VStack(alignment: .leading, spacing: 6) {
-            MetricRow(size: min(heroScaled, 44), unitSize: unit, key: hr.map(String.init) ?? none,
+            MetricRow(size: min(heroScaled, 52), unitSize: unit, key: hr.map(String.init) ?? none,
                       value: Text(verbatim: hr.map(String.init) ?? none), color: red,
                       unit: {
                 HStack(spacing: 2) {
@@ -1387,7 +1387,7 @@ struct PulsePage: View {
             Sparkline(points: Metrics.downsample(samples, to: 60), color: red, dot: !dimmed)
                 .frame(height: 34).padding(.vertical, 2)
                 .accessibilityHidden(true)
-            MetricRow(size: min(recScaled, 26), unitSize: unit, key: rec.map { "\($0.bpm)" } ?? none,
+            MetricRow(size: min(recScaled, 32), unitSize: unit, key: rec.map { "\($0.bpm)" } ?? none,
                       value: Text(verbatim: rec.map { ($0.partial ? "~" : "") + "\($0.bpm)" } ?? none),
                       color: Theme.ink(Theme.accent, dimmed),
                       unit: {
@@ -1397,10 +1397,10 @@ struct PulsePage: View {
                 }
             }, label: Text("avg recovery"), spoken: rec.map { Text(verbatim: "\($0.bpm)") } ?? Text(verbatim: ""))
             HStack(alignment: .lastTextBaseline, spacing: 12) {
-                MetricRow(size: min(statScaled, 18), unitSize: unit, key: avg.map(String.init) ?? none,
+                MetricRow(size: min(statScaled, 24), unitSize: unit, key: avg.map(String.init) ?? none,
                           value: Text(verbatim: avg.map(String.init) ?? none), color: white,
                           unit: { Text("avg") }, label: Text("avg"), spoken: avg.map { Text(verbatim: "\($0)") } ?? Text(verbatim: ""))
-                MetricRow(size: min(statScaled, 18), unitSize: unit, key: top.map(String.init) ?? none,
+                MetricRow(size: min(statScaled, 24), unitSize: unit, key: top.map(String.init) ?? none,
                           value: Text(verbatim: top.map(String.init) ?? none), color: white,
                           unit: { Text("max") }, label: Text("max"), spoken: top.map { Text(verbatim: "\($0)") } ?? Text(verbatim: ""))
             }
@@ -1456,7 +1456,7 @@ struct EffortPage: View {
         let e = Metrics.effort(store.state)
         return GeometryReader { g in VStack(alignment: .leading, spacing: 6) {
             if let kind = store.effortKind, let avg = e.average {
-                MetricRow(size: min(avgScaled, 28), unitSize: min(unitScaled, 13), key: one(avg), value: Text(verbatim: one(avg)),
+                MetricRow(size: min(avgScaled, 38), unitSize: min(unitScaled, 16), key: one(avg), value: Text(verbatim: one(avg)),
                           color: Theme.ink(Effort.color(kind, avg), dimmed),
                           unit: { Text(verbatim: Effort.name(kind)) + Text(verbatim: " ") + Text("avg") },
                           label: Text("Effort"), spoken: Text(verbatim: "\(Effort.name(kind)) \(one(avg))"))
@@ -1465,12 +1465,12 @@ struct EffortPage: View {
                     let color = Theme.ink(Effort.color(kind, r.value), dimmed)
                     HStack(spacing: 6) {
                         Text(verbatim: r.name)
-                            .font(.system(size: min(nameScaled, 16), weight: .bold, design: .rounded))
+                            .font(.system(size: min(nameScaled, 22), weight: .bold, design: .rounded))
                             .foregroundStyle(Theme.ink(.white, dimmed))
                             .lineLimit(2).minimumScaleFactor(0.8)
                             .frame(maxWidth: .infinity, alignment: .leading)
                         Text(verbatim: one(r.value))
-                            .font(.system(size: min(chipScaled, 18), weight: .heavy, design: .rounded).monospacedDigit())
+                            .font(.system(size: min(chipScaled, 24), weight: .heavy, design: .rounded).monospacedDigit())
                             .foregroundStyle(dimmed ? color : .black)
                             .padding(.horizontal, 6).frame(minWidth: 38, minHeight: 24)
                             .background(Capsule().fill(dimmed ? Color.clear : color))
@@ -1485,7 +1485,7 @@ struct EffortPage: View {
                 }
             } else {
                 Text("No effort rated yet")
-                    .font(.system(size: min(nameScaled, 16), weight: .bold, design: .rounded))
+                    .font(.system(size: min(nameScaled, 22), weight: .bold, design: .rounded))
                     .foregroundStyle(.secondary)
             }
         }
