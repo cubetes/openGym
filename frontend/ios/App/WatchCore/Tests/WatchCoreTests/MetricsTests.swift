@@ -90,3 +90,74 @@ final class MetricsTests: XCTestCase {
         XCTAssertEqual(SessionCore.summary(w, end: 0).unit, "kg", "the page shows the volume in the workout's unit")
     }
 }
+
+/// Pulse recovery, the sparkline and the Effort page's numbers.
+final class PulseEffortTests: XCTestCase {
+    let t0 = Date(timeIntervalSince1970: 1_000_000)
+    func at(_ s: Double) -> Date { t0.addingTimeInterval(s) }
+
+    func testFullRestIsTheDropOverSixtySeconds() {
+        let hr: [Metrics.Sample] = [(at(0), 150), (at(30), 130), (at(60), 118), (at(90), 110)]
+        XCTAssertEqual(Metrics.recovery(hr, from: at(0), to: at(120)), Metrics.Recovery(drop: 32, partial: false))
+    }
+
+    func testShortOrRunningRestUsesTheDropSoFarAndIsPartial() {
+        let hr: [Metrics.Sample] = [(at(0), 150), (at(40), 128)]
+        XCTAssertEqual(Metrics.recovery(hr, from: at(0), to: at(40)), Metrics.Recovery(drop: 22, partial: true))
+    }
+
+    func testMissingReadingsGiveNilAndARisingRateIsNotNegative() {
+        XCTAssertNil(Metrics.recovery([], from: at(0), to: at(90)))
+        XCTAssertNil(Metrics.recovery([(at(0), 150)], from: at(0), to: at(90)), "nothing near 60 s")
+        XCTAssertNil(Metrics.recovery([(at(0), 150), (at(60), 140)], from: at(0), to: at(0)))
+        XCTAssertEqual(Metrics.recovery([(at(0), 100), (at(60), 120)], from: at(0), to: at(90))?.drop, 0)
+    }
+
+    func testReadingTakesTheNearestWithinTenSeconds() {
+        let hr: [Metrics.Sample] = [(at(0), 100), (at(20), 120)]
+        XCTAssertEqual(Metrics.reading(hr, near: at(8)), 100)
+        XCTAssertEqual(Metrics.reading(hr, near: at(12)), 120)
+        XCTAssertNil(Metrics.reading(hr, near: at(31)))
+    }
+
+    func testAverageAndRestsFromSetEnds() {
+        let hr: [Metrics.Sample] = [(at(0), 150), (at(60), 120), (at(100), 150), (at(130), 135)]
+        let rests = Metrics.rests(setEnds: [t0.timeIntervalSince1970 * 1000 + 100_000, t0.timeIntervalSince1970 * 1000], now: at(130))
+        XCTAssertEqual(rests.count, 2)
+        let avg = Metrics.averageRecovery(hr, rests: rests)
+        XCTAssertEqual(avg?.bpm, 23, "(30 + 15) / 2 = 22.5 rounds to 23")
+        XCTAssertEqual(avg?.partial, true)
+        XCTAssertNil(Metrics.averageRecovery([], rests: rests))
+        XCTAssertEqual(Metrics.averageRecovery([(at(0), 100), (at(60), 100.2)], rests: [(at(0), at(90))])?.bpm, 0)
+    }
+
+    func testDownsampleKeepsOrderAndCapsTheCount() {
+        let hr: [Metrics.Sample] = (0..<100).map { (at(Double($0)), Double(100 + $0)) }
+        let d = Metrics.downsample(hr, to: 10)
+        XCTAssertEqual(d.count, 10)
+        XCTAssertEqual(d[0].1, 104.5, accuracy: 0.001)
+        XCTAssertTrue(zip(d, d.dropFirst()).allSatisfy { $0.0 < $1.0 })
+        XCTAssertEqual(Metrics.downsample(Array(hr.prefix(5)), to: 10).count, 5)
+        XCTAssertTrue(Metrics.downsample(hr, to: 0).isEmpty)
+    }
+
+    func testEffortPerExerciseSkipsTheUnrated() {
+        let set = SetRow(w: 60, r: 8, sec: nil, done: false, warmup: false, at: nil)
+        func entry(_ id: String, _ name: String) -> Entry {
+            Entry(id: id, name: name, mode: "reps", restSec: nil, last: nil, sets: [set, set])
+        }
+        var s = SessionState()
+        XCTAssertNil(Metrics.effort(s).average)
+        s.workout = ActiveWorkout(id: "w", name: "Push", unit: "kg", cur: 0, restSec: 90, rest: nil,
+                                  entries: [entry("a", "Bench"), entry("b", "Row"), entry("c", "Fly")])
+        s = SessionCore.tick(s, entry: 0, set: 0, w: 60, r: 8, at: 1, id: "1", effort: Effort.Rating(kind: "rpe", value: 8)).0
+        s = SessionCore.tick(s, entry: 0, set: 1, w: 60, r: 8, at: 2, id: "2", effort: Effort.Rating(kind: "rpe", value: 9)).0
+        s = SessionCore.tick(s, entry: 1, set: 0, w: 60, r: 8, at: 3, id: "3").0
+        s = SessionCore.tick(s, entry: 2, set: 0, w: 60, r: 8, at: 4, id: "4", effort: Effort.Rating(kind: "rpe", value: 7)).0
+        let e = Metrics.effort(s)
+        XCTAssertEqual(e.rows.map(\.name), ["Bench", "Fly"])
+        XCTAssertEqual(e.rows[0].value, 8.5)
+        XCTAssertEqual(e.average!, 8, accuracy: 0.001)
+        XCTAssertNil(SessionCore.finish(s, at: 5, id: "f").0.efforts, "a finished workout leaves no ratings")
+    }
+}
