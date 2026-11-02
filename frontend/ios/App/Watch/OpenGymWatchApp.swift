@@ -1339,6 +1339,7 @@ struct MetricsStack: View {
             EffortPage().tag(Part.effort)
         }
         .tabViewStyle(.verticalPage)
+        .modifier(DemoEnvironment())    // CI: the pager does not pass Always On down to its pages
         .onChange(of: scenePhase) { _, p in if p != .active { part = .summary } }
         .onChange(of: hasPulse) { _, on in if !on && part == .pulse { part = .summary } }
     }
