@@ -1,6 +1,6 @@
 // The Devices sheet (docs/dev/DEVICE_LINK_STATUS.md): one row per link, opened from the workout's
 // link sign. While it is open it looks at the links, with a ping, every 5 s.
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useUI } from '../store/useUI.js'
 import { t } from '../lib/i18n.js'
 import { fmtAgo } from '../lib/format.js'
@@ -52,6 +52,7 @@ export function DevicesSheet({ close }) {
 
   return <>
     <h3>{t('Devices')}</h3>
+    <HrProbe />
     <Section>
       {rows.map(r => {
         const [glyph, word] = STATE[r.state]
@@ -69,6 +70,25 @@ export function DevicesSheet({ close }) {
       })}
     </Section>
   </>
+}
+
+// TEST BUILD ONLY (never in a PR): what Apple Health says about recent heart-rate readings.
+function HrProbe() {
+  const [out, setOut] = useState('')
+  const run = async () => {
+    setOut('…')
+    try {
+      const { registerPlugin } = await import('@capacitor/core')
+      setOut(JSON.stringify(await registerPlugin('PhoneWorkout').probe(), null, 1))
+    } catch (e) { setOut(String(e)) }
+  }
+  return <div className="card">
+    <Button className="dev-fix" style={{ margin: 0 }} onClick={run}>Probe heart rate (test)</Button>
+    {out && <>
+      <Button className="dev-fix" onClick={() => navigator.clipboard?.writeText(out)}>Copy</Button>
+      <pre style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-all', fontSize: 10, userSelect: 'text', WebkitUserSelect: 'text' }}>{out}</pre>
+    </>}
+  </div>
 }
 
 export function openDevicesSheet() {

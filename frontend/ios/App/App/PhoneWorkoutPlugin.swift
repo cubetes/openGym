@@ -38,6 +38,7 @@ public class PhoneWorkoutPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "recover", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "samples", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "end", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "probe", returnType: CAPPluginReturnPromise),
     ]
 
     override public func load() {
@@ -59,6 +60,55 @@ public class PhoneWorkoutPlugin: CAPPlugin, CAPBridgedPlugin {
         return AVAudioSession.sharedInstance().currentRoute.outputs.first {
             bt.contains($0.portType) && $0.portName.range(of: "airpods|beats", options: [.regularExpression, .caseInsensitive]) != nil
         }?.portName
+    }
+
+    // TEST BUILD ONLY (never in a PR): what Apple Health says about the last 6 hours' heart-rate
+    // readings and workouts, grouped by who wrote them and with which device, plus the audio route.
+    private static let probeStore = HKHealthStore()
+    private static func describe(_ d: HKDevice?) -> String {
+        guard let d = d else { return "nil" }
+        return [("name", d.name), ("model", d.model), ("maker", d.manufacturer), ("hw", d.hardwareVersion),
+                ("fw", d.firmwareVersion), ("sw", d.softwareVersion), ("localId", d.localIdentifier), ("udi", d.udiDeviceIdentifier)]
+            .compactMap { k, v in v.map { "\(k)=\($0)" } }.joined(separator: " ")
+    }
+    private static func meta(_ m: [String: Any]?) -> String {
+        (m ?? [:]).map { "\($0.key)=\($0.value)" }.sorted().joined(separator: " ")
+    }
+    @objc func probe(_ call: CAPPluginCall) {
+        guard let hr = HKQuantityType.quantityType(forIdentifier: .heartRate) else { call.resolve([:]); return }
+        let since = Date().addingTimeInterval(-6 * 3600)
+        let pred = HKQuery.predicateForSamples(withStart: since, end: nil, options: [])
+        let newest = [NSSortDescriptor(key: HKSampleSortIdentifierEndDate, ascending: false)]
+        let fmt = ISO8601DateFormatter()
+        fmt.timeZone = .current
+        let route = AVAudioSession.sharedInstance().currentRoute.outputs.map { "\($0.portName) [\($0.portType.rawValue)]" }
+        let store = Self.probeStore
+        store.execute(HKSampleQuery(sampleType: hr, predicate: pred, limit: 5000, sortDescriptors: newest) { _, res, err in
+            var groups: [String: [String: Any]] = [:]
+            var order: [String] = []
+            for case let q as HKQuantitySample in res ?? [] {
+                let src = q.sourceRevision
+                let key = [src.source.name, src.source.bundleIdentifier, src.productType ?? "-", Self.describe(q.device), Self.meta(q.metadata).split(separator: " ").map { String($0.split(separator: "=").first ?? "") }.joined(separator: ",")].joined(separator: " | ")
+                if groups[key] == nil {
+                    order.append(key)
+                    groups[key] = ["source": src.source.name, "bundle": src.source.bundleIdentifier, "product": src.productType ?? "-",
+                                   "version": src.version ?? "-", "os": "\(src.operatingSystemVersion.majorVersion).\(src.operatingSystemVersion.minorVersion)",
+                                   "device": Self.describe(q.device), "meta": Self.meta(q.metadata), "count": 0,
+                                   "newest": fmt.string(from: q.endDate), "bpm": q.quantity.doubleValue(for: HKUnit(from: "count/min"))]
+                }
+                groups[key]!["count"] = (groups[key]!["count"] as! Int) + 1
+                groups[key]!["oldest"] = fmt.string(from: q.endDate)
+            }
+            let wpred = HKQuery.predicateForSamples(withStart: since, end: nil, options: [])
+            store.execute(HKSampleQuery(sampleType: .workoutType(), predicate: wpred, limit: 20, sortDescriptors: newest) { _, wres, _ in
+                let workouts: [[String: Any]] = (wres as? [HKWorkout] ?? []).map { w in
+                    ["source": w.sourceRevision.source.name, "bundle": w.sourceRevision.source.bundleIdentifier,
+                     "product": w.sourceRevision.productType ?? "-", "device": Self.describe(w.device), "meta": Self.meta(w.metadata),
+                     "type": w.workoutActivityType.rawValue, "start": fmt.string(from: w.startDate), "min": Int(w.duration / 60)]
+                }
+                call.resolve(["route": route, "error": err?.localizedDescription ?? "", "groups": order.map { groups[$0]! }, "workouts": workouts])
+            })
+        })
     }
 
     @objc func status(_ call: CAPPluginCall) {
