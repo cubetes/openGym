@@ -56,6 +56,10 @@ describe('Archive screen', () => {
     expect([...host.querySelectorAll('.arch-folder .grow, .arch-routine .tt')].map(e => e.textContent))
       .toEqual(['Block 2', 'Old push', 'Old pull', 'Loose old'])
     expect(host.textContent).not.toContain('Live one')
+    // the loose ones sit in their own card under a caption, not under the last folder
+    const cards = [...host.querySelectorAll('.plan-group')]
+    expect(cards.map(c => c.textContent.includes('Loose old'))).toEqual([false, true])
+    expect(host.textContent).toContain('Not in a folder')
     const back = host.querySelector('[data-back="/plan"]')
     expect(back.getAttribute('aria-label')).toBe('Plan')
     click(back)
@@ -76,6 +80,13 @@ describe('Archive screen', () => {
     expect(S().routines.some(r => r.id === 'a')).toBe(false)
     act(() => useUI.getState().runToastAction())
     expect(S().routines.find(r => r.id === 'a').archived).toBe(true)
+  })
+
+  it('a Restore pill on the row puts that routine back without opening the menu', () => {
+    mount()
+    click(host.querySelector('[aria-label="Loose old: Restore"]'))
+    expect(S().routines.find(r => r.id === 'c').archived).toBeUndefined()
+    expect(host.textContent).toContain('They stay out of Plan until you restore them.')
   })
 
   it('folder menu: Restore folder and Delete folder for good touch only its archived routines', () => {

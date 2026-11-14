@@ -41,7 +41,7 @@ describe('Brazilian Portuguese locale', () => {
     // has to be taught is a number nobody reads. What the numbers stood for is asserted above.
     // If the hash fails, review the changed keys and wording before accepting a new one. From
     // frontend/: node scripts/pt-br-inheritance-fingerprint.mjs --list
-    expect(fingerprint, 'pt-PT inheritance changed; review the inherited pt-BR wording').toBe('b8ca0498b2364d2180764c0e4064cfd5b2a59943d0527999d34e4c7fd526e701')
+    expect(fingerprint, 'pt-PT inheritance changed; review the inherited pt-BR wording').toBe('652a0aeff2a901164e32b83b830363bcf52486fe559ac2283cdd63f474e788cf')
   })
 
   // pt-PT labelled Unpair 'Desfazer': Undo, in Portuguese (it is pt-BR's Undo), on the button that
