@@ -5911,4 +5911,30 @@ export default {
   "Add a watch or connect a server in Settings": "Dodaj zegarek lub połącz serwer w Ustawieniach",
   "Open Settings": "Otwórz Ustawienia",
 
+  // Routine folders: icon picker groups
+  'Split': 'Split',
+  'Kit': 'Sprzęt',
+  'Session': 'Sesja',
+  // Routine folders: colour and icon sheet
+  "Indigo": "Indygo",
+  "Mint": "Miętowy",
+  "Brown": "Brązowy",
+  "Grey": "Szary",
+  "Colour and icon": "Kolor i ikona",
+  // Routine glyph names (screen readers)
+  "Pull day": "Dzień ciągnięcia",
+  "Upper body": "Górna część ciała",
+  "Lower body": "Dolna część ciała",
+  "Full body": "Całe ciało",
+  "Pull-ups": "Podciąganie",
+  "Barbell": "Sztanga",
+  "Weight plate": "Talerz",
+  "Machine": "Maszyna",
+  "Grip": "Chwyt",
+  "Travel": "Podróż",
+  "Home gym": "Domowa siłownia",
+  "Bike": "Rower",
+  "Boxing": "Boks",
+  "Timer": "Minutnik",
+  "Stretch": "Rozciąganie",
 }

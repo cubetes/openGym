@@ -5922,4 +5922,30 @@ export default {
   "Add a watch or connect a server in Settings": "เพิ่มนาฬิกาหรือเชื่อมต่อเซิร์ฟเวอร์ในการตั้งค่า",
   "Open Settings": "เปิดการตั้งค่า",
 
+  // Routine folders: icon picker groups
+  'Split': 'สปลิต',
+  'Kit': 'อุปกรณ์',
+  'Session': 'เซสชัน',
+  // Routine folders: colour and icon sheet
+  "Indigo": "คราม",
+  "Mint": "มินต์",
+  "Brown": "น้ำตาล",
+  "Grey": "เทา",
+  "Colour and icon": "สีและไอคอน",
+  // Routine glyph names (screen readers)
+  "Pull day": "วันดึง",
+  "Upper body": "ร่างกายส่วนบน",
+  "Lower body": "ร่างกายส่วนล่าง",
+  "Full body": "ทั้งร่างกาย",
+  "Pull-ups": "พูลอัพ",
+  "Barbell": "บาร์เบล",
+  "Weight plate": "แผ่นน้ำหนัก",
+  "Machine": "เครื่อง",
+  "Grip": "การจับ",
+  "Travel": "เดินทาง",
+  "Home gym": "ยิมที่บ้าน",
+  "Bike": "จักรยาน",
+  "Boxing": "มวย",
+  "Timer": "ตัวจับเวลา",
+  "Stretch": "ยืดเหยียด",
 }

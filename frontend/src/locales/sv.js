@@ -5958,4 +5958,30 @@ export default {
   "Add a watch or connect a server in Settings": "Lägg till en klocka eller anslut en server i Inställningar",
   "Open Settings": "Öppna Inställningar",
 
+  // Routine folders: icon picker groups
+  'Split': 'Split',
+  'Kit': 'Utrustning',
+  'Session': 'Pass',
+  // Routine folders: colour and icon sheet
+  "Indigo": "Indigo",
+  "Mint": "Mint",
+  "Brown": "Brun",
+  "Grey": "Grå",
+  "Colour and icon": "Färg och ikon",
+  // Routine glyph names (screen readers)
+  "Pull day": "Dragdag",
+  "Upper body": "Överkropp",
+  "Lower body": "Underkropp",
+  "Full body": "Hela kroppen",
+  "Pull-ups": "Pull-ups",
+  "Barbell": "Skivstång",
+  "Weight plate": "Viktskiva",
+  "Machine": "Maskin",
+  "Grip": "Grepp",
+  "Travel": "Resa",
+  "Home gym": "Hemmagym",
+  "Bike": "Cykel",
+  "Boxing": "Boxning",
+  "Timer": "Timer",
+  "Stretch": "Stretching",
 }

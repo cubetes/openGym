@@ -5908,4 +5908,30 @@ export default {
   "Add a watch or connect a server in Settings": "Додайте годинник або підключіть сервер у Налаштуваннях",
   "Open Settings": "Відкрити Налаштування",
 
+  // Routine folders: icon picker groups
+  'Split': 'Спліт',
+  'Kit': 'Інвентар',
+  'Session': 'Заняття',
+  // Routine folders: colour and icon sheet
+  "Indigo": "Індиго",
+  "Mint": "М'ятний",
+  "Brown": "Коричневий",
+  "Grey": "Сірий",
+  "Colour and icon": "Колір і значок",
+  // Routine glyph names (screen readers)
+  "Pull day": "День тяг",
+  "Upper body": "Верх тіла",
+  "Lower body": "Низ тіла",
+  "Full body": "Усе тіло",
+  "Pull-ups": "Підтягування",
+  "Barbell": "Штанга",
+  "Weight plate": "Диск",
+  "Machine": "Тренажер",
+  "Grip": "Хват",
+  "Travel": "Поїздка",
+  "Home gym": "Домашній зал",
+  "Bike": "Велосипед",
+  "Boxing": "Бокс",
+  "Timer": "Таймер",
+  "Stretch": "Розтяжка",
 }

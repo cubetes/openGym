@@ -5914,4 +5914,30 @@ export default {
   "Add a watch or connect a server in Settings": "Adj hozzá órát vagy csatlakoztass szervert a Beállításokban",
   "Open Settings": "Beállítások megnyitása",
 
+  // Routine folders: icon picker groups
+  'Split': 'Felosztás',
+  'Kit': 'Felszerelés',
+  'Session': 'Edzés',
+  // Routine folders: colour and icon sheet
+  "Indigo": "Indigó",
+  "Mint": "Menta",
+  "Brown": "Barna",
+  "Grey": "Szürke",
+  "Colour and icon": "Szín és ikon",
+  // Routine glyph names (screen readers)
+  "Pull day": "Húzónap",
+  "Upper body": "Felsőtest",
+  "Lower body": "Alsótest",
+  "Full body": "Egész test",
+  "Pull-ups": "Húzódzkodás",
+  "Barbell": "Rúd",
+  "Weight plate": "Súlytárcsa",
+  "Machine": "Gép",
+  "Grip": "Fogás",
+  "Travel": "Utazás",
+  "Home gym": "Otthoni edzőterem",
+  "Bike": "Kerékpár",
+  "Boxing": "Box",
+  "Timer": "Időzítő",
+  "Stretch": "Nyújtás",
 }

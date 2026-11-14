@@ -4337,6 +4337,7 @@ export const PT_BR_OVERRIDES = {
   "Add a watch or connect a server in Settings": "Adicione um relógio ou conecte um servidor em Configurações",
   "Open Settings": "Abrir Configurações",
 
+  "Home gym": "Academia em casa",
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

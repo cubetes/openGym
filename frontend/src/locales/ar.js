@@ -5966,4 +5966,30 @@ export default {
   "Add a watch or connect a server in Settings": "أضف ساعة أو اربط خادمًا من الإعدادات",
   "Open Settings": "فتح الإعدادات",
 
+  // Routine folders: icon picker groups
+  'Split': 'التقسيم',
+  'Kit': 'العتاد',
+  'Session': 'الجلسة',
+  // Routine folders: colour and icon sheet
+  "Indigo": "نيلي",
+  "Mint": "نعناعي",
+  "Brown": "بني",
+  "Grey": "رمادي",
+  "Colour and icon": "اللون والأيقونة",
+  // Routine glyph names (screen readers)
+  "Pull day": "يوم السحب",
+  "Upper body": "الجزء العلوي",
+  "Lower body": "الجزء السفلي",
+  "Full body": "الجسم كله",
+  "Pull-ups": "عقلة",
+  "Barbell": "بار",
+  "Weight plate": "قرص الأوزان",
+  "Machine": "جهاز",
+  "Grip": "القبضة",
+  "Travel": "سفر",
+  "Home gym": "النادي المنزلي",
+  "Bike": "دراجة",
+  "Boxing": "ملاكمة",
+  "Timer": "مؤقت",
+  "Stretch": "تمدد",
 }

@@ -5911,4 +5911,30 @@ export default {
   "Add a watch or connect a server in Settings": "Adiciona um relógio ou liga um servidor nas Definições",
   "Open Settings": "Abrir Definições",
 
+  // Routine folders: icon picker groups
+  'Split': 'Divisão',
+  'Kit': 'Material',
+  'Session': 'Sessão',
+  // Routine folders: colour and icon sheet
+  "Indigo": "Índigo",
+  "Mint": "Menta",
+  "Brown": "Castanho",
+  "Grey": "Cinzento",
+  "Colour and icon": "Cor e ícone",
+  // Routine glyph names (screen readers)
+  "Pull day": "Dia de puxar",
+  "Upper body": "Parte superior",
+  "Lower body": "Parte inferior",
+  "Full body": "Corpo inteiro",
+  "Pull-ups": "Barras fixas",
+  "Barbell": "Barra",
+  "Weight plate": "Anilha",
+  "Machine": "Máquina",
+  "Grip": "Pegada",
+  "Travel": "Viagem",
+  "Home gym": "Ginásio em casa",
+  "Bike": "Bicicleta",
+  "Boxing": "Boxe",
+  "Timer": "Temporizador",
+  "Stretch": "Alongamento",
 }

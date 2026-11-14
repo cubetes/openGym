@@ -5911,4 +5911,30 @@ export default {
   "Add a watch or connect a server in Settings": "설정에서 워치를 추가하거나 서버를 연결하세요",
   "Open Settings": "설정 열기",
 
+  // Routine folders: icon picker groups
+  'Split': '분할',
+  'Kit': '장비',
+  'Session': '세션',
+  // Routine folders: colour and icon sheet
+  "Indigo": "남색",
+  "Mint": "민트",
+  "Brown": "갈색",
+  "Grey": "회색",
+  "Colour and icon": "색상과 아이콘",
+  // Routine glyph names (screen readers)
+  "Pull day": "풀 데이",
+  "Upper body": "상체",
+  "Lower body": "하체",
+  "Full body": "전신",
+  "Pull-ups": "풀업",
+  "Barbell": "바벨",
+  "Weight plate": "원판",
+  "Machine": "머신",
+  "Grip": "그립",
+  "Travel": "여행",
+  "Home gym": "홈짐",
+  "Bike": "자전거",
+  "Boxing": "복싱",
+  "Timer": "타이머",
+  "Stretch": "스트레칭",
 }

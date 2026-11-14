@@ -5915,4 +5915,30 @@ export default {
   "Add a watch or connect a server in Settings": "Добавьте часы или подключите сервер в Настройках",
   "Open Settings": "Открыть Настройки",
 
+  // Routine folders: icon picker groups
+  'Split': 'Сплит',
+  'Kit': 'Инвентарь',
+  'Session': 'Занятие',
+  // Routine folders: colour and icon sheet
+  "Indigo": "Индиго",
+  "Mint": "Мятный",
+  "Brown": "Коричневый",
+  "Grey": "Серый",
+  "Colour and icon": "Цвет и значок",
+  // Routine glyph names (screen readers)
+  "Pull day": "День тяг",
+  "Upper body": "Верх тела",
+  "Lower body": "Низ тела",
+  "Full body": "Всё тело",
+  "Pull-ups": "Подтягивания",
+  "Barbell": "Штанга",
+  "Weight plate": "Блин",
+  "Machine": "Тренажёр",
+  "Grip": "Хват",
+  "Travel": "Поездка",
+  "Home gym": "Домашний зал",
+  "Bike": "Велосипед",
+  "Boxing": "Бокс",
+  "Timer": "Таймер",
+  "Stretch": "Растяжка",
 }
