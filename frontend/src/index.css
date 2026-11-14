@@ -87,6 +87,14 @@
   /* motion */
   --ease:cubic-bezier(.32,.72,0,1);
   --fast:140ms; --med:220ms;
+  /* Routine motion (docs/dev/ROUTINE_FOLDERS.md, motion recommendation "Final token set"): --ease for
+     every arrival, travel and FLIP; --ease-exit for exits that move; the keyword ease-out for
+     opacity-only leaves; linear for Reduce Motion. No spring. */
+  --ease-exit:cubic-bezier(.4,0,1,1);
+  --dur-flip:260ms; --flip-delay:40ms;     /* list close-up (lib/flip.js) */
+  --dur-leave:100ms;                       /* a row or old toast leaving on opacity */
+  --dur-in:260ms; --dur-out:180ms; --dur-out-quick:120ms;   /* toast in, timed out, out on Undo */
+  --dur-rm:120ms;                          /* Reduce Motion: fades only */
   /* Pressed states (P13), one rule per tier, so a press feels the same wherever it lands:
      - rows (.item, .lrow.tap, .menu-item) fill with --press-fill and do not move: the iPhone's
        highlight for a table cell;
@@ -356,6 +364,9 @@ body.no-tabbar.resting #app{padding-bottom:calc(96px + var(--sab))}
 @keyframes viewpush-rtl{from{transform:translateX(-100%)}to{transform:none}}
 @keyframes viewpop-rtl{from{transform:translateX(28%);opacity:.7}to{transform:none;opacity:1}}
 #app:has(> .page.vpush),#app:has(> .page.vpop){overflow-x:clip}
+/* Reduce Motion: a pushed or popped page fades in 120 ms linear over the still page, no slide. */
+.reduce-motion #app > .page.vpush,.reduce-motion #app > .page.vpop{animation:drag-fade var(--dur-rm) linear !important}
+@media (prefers-reduced-motion:reduce){#app > .page.vpush,#app > .page.vpop{animation:drag-fade var(--dur-rm) linear !important}}
 /* The page an edge swipe back returns to (App.jsx Page `under`, lib/edge-swipe-back.js): laid
    out where #app lays out a page, fixed under the current one, at the scroll position it was
    left at (.page-in is moved up by it), hidden until the finger has committed to the swipe. */
@@ -2377,6 +2388,14 @@ body.no-tabbar #timer.countin{box-shadow:inset 0 var(--hair) 0 var(--acc),0 -10p
 }
 :root[data-theme="light"] .sheet{background:var(--bg)}
 @keyframes sheetup{from{transform:translateY(100%)}to{transform:none}}
+/* A closed sheet leaves as an inert copy (Modals.jsx exitGhost): slides down 220 ms, the dim fades with it.
+   Under the live #modal-root (z 100), so a sheet that takes over rises over it. */
+.sheet-ghost{position:fixed;inset:0;z-index:99;pointer-events:none}
+.sheet-ghost .sheet{animation:sheetdown 220ms var(--ease-exit) forwards}
+.sheet-ghost .mback{animation:dimout 220ms linear forwards}
+.sheet-ghost.is-handoff .sheet{animation:sheetdown 220ms var(--ease-exit) forwards,dimout 100ms ease-out forwards}
+@keyframes sheetdown{to{transform:translateY(100%)}}
+@keyframes dimout{to{opacity:0}}
 .sheet .grab{width:36px;height:5px;border-radius:99px;background:var(--label-4);margin:6px auto 14px}
 .sheet h3{font-size:var(--fs-title3);font-weight:600;letter-spacing:-.021em;margin-bottom:14px}
 .picker-search{
@@ -3025,7 +3044,7 @@ button.mchip{border:none;font:inherit;font-size:var(--fs-caption);cursor:pointer
 
 /* --- toast --- */
 #toast{
-  position:fixed;left:50%;transform:translateX(-50%) translateY(6px);
+  position:fixed;left:50%;transform:translateX(-50%) translateY(8px);
   bottom:calc(96px + var(--sab));z-index:200;
   background:var(--surface-2);background:color-mix(in srgb,var(--surface-2) 88%,transparent);
   -webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);
@@ -3033,14 +3052,31 @@ button.mchip{border:none;font:inherit;font-size:var(--fs-caption);cursor:pointer
      wraps to four lines is a rounded box instead of a circle over the page. */
   border-radius:var(--r-xl);padding:11px 20px;font-size:var(--fs-subhead);font-weight:500;
   box-shadow:0 10px 30px -6px rgba(0,0,0,.5);
-  opacity:0;pointer-events:none;transition:opacity var(--med),transform var(--med) var(--ease);
+  /* Out (timed or ×): 180 ms on the exit curve, 8 px down; visibility drops at the end so a hidden
+     toast takes no focus and no screen reader. */
+  opacity:0;visibility:hidden;pointer-events:none;
+  transition:opacity var(--dur-out) var(--ease-exit),transform var(--dur-out) var(--ease-exit),visibility 0s linear var(--dur-out);
   /* As wide as its text up to 88vw. Without a width, left:50% left it half the screen to wrap
      in, so a long message stood as a narrow column. */
   width:max-content;max-width:88vw;text-align:center;
 }
-#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+#toast.show{opacity:1;visibility:visible;transform:translateX(-50%) translateY(0);
+  transition:opacity var(--dur-in) var(--ease),transform var(--dur-in) var(--ease),visibility 0s}
+/* On an Undo tap: out of the way in 120 ms, so only the row coming back moves. */
+#toast.quick{transition-duration:var(--dur-out-quick),var(--dur-out-quick),0s;transition-delay:0s,0s,var(--dur-out-quick)}
+/* Replace: the old words fade on opacity alone (ease-out), the new ones rise in after 60 ms. */
+#toast .toast-ghost{position:absolute;inset:0;display:grid;place-items:center;padding:inherit;pointer-events:none;animation:toast-ghost var(--dur-leave) ease-out both}
+#toast .toast-msg.swap,#toast .toast-act.swap{animation:toast-swap var(--dur-in) var(--ease) 60ms both}
+@keyframes toast-ghost{to{opacity:0}}
+@keyframes toast-swap{from{opacity:0;transform:translateY(8px)}}
+/* Reduce Motion: no rise, no ghost (html.reduce-motion and the phone's setting, same rules). */
+.reduce-motion #toast,.reduce-motion #toast.show{transform:translateX(-50%)}
+.reduce-motion #toast .toast-ghost{display:none}
+.reduce-motion #toast .toast-msg.swap,.reduce-motion #toast .toast-act.swap{animation:none}
+@media (prefers-reduced-motion:reduce){#toast,#toast.show{transform:translateX(-50%)}#toast .toast-ghost{display:none}#toast .toast-msg.swap,#toast .toast-act.swap{animation:none}}
 /* With an action (Undo): the message, then the button at the end, and the toast takes taps. */
 #toast.has-action{pointer-events:auto;display:flex;align-items:center;gap:6px;padding:4px 6px 4px 6px;text-align:start}
+#toast.has-action:not(.show){pointer-events:none}   /* going out: never in the way of a tap */
 #toast.has-action .toast-msg{flex:1;min-width:0;padding:7px 0}
 #toast .toast-act{flex:none;display:inline-flex;align-items:center;gap:5px;color:var(--acc-ink);font-weight:700;padding:8px 12px;border-radius:14px;min-height:36px}
 #toast .toast-act:active{background:var(--label-4);background:color-mix(in srgb,var(--label) 10%,transparent)}
@@ -3049,6 +3085,8 @@ button.mchip{border:none;font:inherit;font-size:var(--fs-caption);cursor:pointer
 #toast .toast-x:active{background:var(--label-4);background:color-mix(in srgb,var(--label) 10%,transparent)}
 #toast .toast-x .icn{font-size:var(--fs-subhead)}
 body.no-tabbar #toast{bottom:calc(24px + var(--sab))}
+/* Plan: the toast sits above the pill, which does not move for it */
+body:has(.plan-pill:not(.is-away)) #toast{bottom:calc(158px + var(--sab))}
 body.no-tabbar.resting #toast{bottom:calc(100px + var(--sab))}
 
 /* --- back to top (components/ScrollTopButton.jsx) --- */
@@ -4300,17 +4338,47 @@ button.wl-summary{width:100%;padding:0 0 10px;text-align:start;border-radius:var
 .drag-row.is-lifted{z-index:5}
 .drag-row.is-lifted::before{content:attr(data-name);position:absolute;inset:4px 8px;display:flex;align-items:center;justify-content:center;border:2px dashed var(--label-3);border-radius:10px;color:var(--label-2);font-size:var(--fs-footnote);transform:translateY(var(--slot,0px));transition:transform var(--fast) var(--ease)}
 .plan-routes.is-dragging .drag-row:not(.is-lifted) .drag-in{transition:transform var(--fast) var(--ease)}
-.drag-row.is-lifted .drag-in{position:relative;background:var(--surface-3);border-radius:var(--r-card);transform:translateY(var(--dy)) scale(1.03) rotate(1deg);box-shadow:0 12px 28px rgba(0,0,0,.35);will-change:transform;pointer-events:none}
+/* Press cue at 120 ms of the hold (scale .985, 140), then the lift (220): scale, tilt and a separate
+   shadow layer fading in; scale and rotate are their own properties so the ride (transform) never lags. */
+.drag-row .drag-in{transition:scale var(--fast) var(--ease)}
+.drag-row[data-cue] .drag-in{scale:.985}
+.drag-row.is-lifted .drag-in{position:relative;isolation:isolate;background:var(--surface-3);border-radius:var(--r-card);transform:translateY(var(--dy));scale:1.03;rotate:1deg;transition:scale var(--med) var(--ease),rotate var(--med) var(--ease);will-change:transform;pointer-events:none}
+.drag-row.is-lifted .drag-in::before{content:'';position:absolute;inset:0;z-index:-1;border-radius:inherit;box-shadow:0 12px 28px rgba(0,0,0,.35);animation:drag-shadow var(--med) var(--ease)}
+@keyframes drag-shadow{from{opacity:0}to{opacity:1}}
+/* Dark theme: a shadow is invisible on black, so the lifted row gets a fill and a hairline. */
+:root:not([data-theme="light"]) .drag-row.is-lifted .drag-in{background:linear-gradient(rgba(255,255,255,.06),rgba(255,255,255,.06)),var(--surface-3)}
+:root:not([data-theme="light"]) .drag-row.is-lifted .drag-in::before{box-shadow:0 12px 28px rgba(0,0,0,.35),0 0 0 1px rgba(255,255,255,.10)}
+:root:not([data-theme="light"]) .drag-row.is-lifted::before{background:rgba(255,255,255,.04)}
+/* The drop into a folder: a copy flies (lib/use-long-press-drag.js), the slot fades, the count ticks. */
+.drag-ghost{position:fixed;z-index:80;margin:0;pointer-events:none;background:var(--surface-3);border-radius:var(--r-card);box-shadow:0 12px 28px rgba(0,0,0,.35);transform-origin:center}
+.drag-slot-ghost{position:fixed;z-index:79;pointer-events:none;border:2px dashed var(--label-3);border-radius:10px;animation:drag-slot-out 100ms ease-out forwards}
+@keyframes drag-slot-out{to{opacity:0}}
+.drop-tick{transform-origin:left center;animation:drag-tick 200ms var(--ease)}
+/* Make current plan (lib/list-motion.js): the new block's tint (200, linear, an overlay so no colour animates)
+   and pin (.85 to 1, 220) land 120 ms after the block starts to move. Reduce Motion: no animation. */
+.plan-group .plan-current.cur-land{background:none;position:relative;isolation:isolate}
+.plan-current.cur-land::before{content:'';position:absolute;inset:0;z-index:-1;background:var(--acc-soft);animation:cur-tint 200ms linear calc(120ms + var(--hold,0ms)) backwards}
+.plan-current.cur-land .plan-pin{animation:cur-pin 220ms var(--ease) calc(120ms + var(--hold,0ms)) backwards}
+@keyframes cur-tint{from{opacity:0}to{opacity:1}}
+@keyframes cur-pin{from{transform:scale(.85)}to{transform:none}}
+.reduce-motion .plan-current.cur-land::before,.reduce-motion .plan-current.cur-land .plan-pin{animation:none}
+@media (prefers-reduced-motion:reduce){.plan-current.cur-land::before,.plan-current.cur-land .plan-pin{animation:none}}
+@keyframes drag-tick{from{transform:scale(1.15)}to{transform:none}}
+@keyframes drag-fade{from{opacity:0}to{opacity:1}}
 .plan-routes.is-dragging .plan-group{overflow:visible}
 .plan-group .item.is-drop{background:var(--acc-soft);box-shadow:inset 0 0 0 2px var(--acc),inset 0 0 0 4px var(--bg)}
 .plan-textbtn.is-drop{background:var(--acc-soft);border-radius:10px;box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--acc)}
 .plan-here{flex:none;display:inline-flex;align-items:center;gap:4px;min-height:44px;padding:0 14px;border-radius:22px;background:var(--acc);color:var(--on-acc);font-weight:600;font-size:var(--fs-callout)}
 .plan-moveout{min-height:36px;background:var(--acc);color:var(--on-acc)}
 .plan-moveout .icon{width:18px;height:18px}
-.reduce-motion .drag-row.is-lifted .drag-in{transform:translateY(var(--dy));box-shadow:none}
+.reduce-motion .drag-row.is-lifted .drag-in{transform:translateY(var(--dy));scale:none;rotate:none;box-shadow:none;transition:none !important}
+.reduce-motion .drag-row.is-lifted .drag-in::before{display:none}
 .reduce-motion .drag-row.is-lifted .drag-in::after{content:'';position:absolute;inset:0;z-index:3;border:2px solid var(--label);border-radius:inherit;pointer-events:none}
 .reduce-motion .drag-row.is-lifted::before,.reduce-motion .drag-row .drag-in{transition:none !important}
-@media (prefers-reduced-motion:reduce){.drag-row.is-lifted .drag-in{transform:translateY(var(--dy));box-shadow:none}.drag-row.is-lifted .drag-in::after{content:'';position:absolute;inset:0;z-index:3;border:2px solid var(--label);border-radius:inherit;pointer-events:none}.drag-row.is-lifted::before,.drag-row .drag-in{transition:none !important}}
+.reduce-motion .drag-row[data-cue] .drag-in{scale:none}
+.reduce-motion .drop-tick{animation:none}
+.reduce-motion .drag-in.drop-fade{animation:drag-fade var(--dur-rm) linear}
+@media (prefers-reduced-motion:reduce){.drag-row.is-lifted .drag-in{transform:translateY(var(--dy));scale:none;rotate:none;box-shadow:none;transition:none !important}.drag-row.is-lifted .drag-in::before{display:none}.drag-row.is-lifted .drag-in::after{content:'';position:absolute;inset:0;z-index:3;border:2px solid var(--label);border-radius:inherit;pointer-events:none}.drag-row.is-lifted::before,.drag-row .drag-in{transition:none !important}.drag-row[data-cue] .drag-in{scale:none}.drop-tick{animation:none}.drag-in.drop-fade{animation:drag-fade var(--dur-rm) linear}}
 .plan-hdr.is-drop{background:var(--acc-soft);box-shadow:inset 0 0 0 2px var(--acc),inset 0 0 0 4px var(--bg);display:flex;align-items:center;justify-content:space-between;border-radius:12px;padding:4px 8px}
 .plan-group.is-drop-area{box-shadow:0 0 0 2px var(--acc)}
 @media (max-width:359px){.plan-routine .bm-mini-wrap .bm-v+.bm-v{display:none}}
@@ -4347,6 +4415,22 @@ button.wl-summary{width:100%;padding:0 0 10px;text-align:start;border-radius:var
 .plan-group .item.is-selected{background:var(--surface-3)}
 .plan-grip{flex:none;display:grid;place-items:center;width:44px;height:44px;margin-inline-end:-8px;color:var(--label-3);font-size:1.125rem;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
 .plan-grip:active{cursor:grabbing;color:var(--label-2)}
+/* Edit swaps Plan's header for its bar (views/Plan.jsx): the leaver is an inert copy (lib/exit-copy.js, 100 ms
+   ease-out); the arrival fades in 180 ms --ease. Reduce Motion: no phase class, so none of this runs. */
+/* Favourites off: the group cards come back with their rows (same 160 ms after 60 as the rows), never empty. */
+/* The starred list leaves as a copy (100 ms ease-out); the cards start 60 ms in, so the list is never empty and the two overlap by 40 ms at most. */
+.plan-routes.is-fav-off:not([aria-hidden]) .plan-group{animation:drag-fade 160ms var(--ease) 60ms backwards}   /* not the exit copy's layer, which wears the same class */
+.reduce-motion .plan-routes.is-fav-off .plan-group{animation:none}
+@media (prefers-reduced-motion:reduce){.plan-routes.is-fav-off .plan-group{animation:none}}
+/* Favourites on: the subtitles take their new text at once but stay hidden until the rows have landed (320 ms), then fade in. */
+@keyframes fav-sub{0%,70%{opacity:0}100%{opacity:1}}
+.plan-routes.is-fav-on .plan-routine .ss{animation:fav-sub 320ms linear both}
+.reduce-motion .plan-routes.is-fav-on .plan-routine .ss{animation:none}
+@media (prefers-reduced-motion:reduce){.plan-routes.is-fav-on .plan-routine .ss{animation:none}}
+/* The arrival starts 80 ms after the leaving copy does (100 ms ease-out, nearly gone by then), so the two headers are never both readable. */
+.plan-top.is-swap,.plan-edithead.is-in{animation:drag-fade 180ms var(--ease) 80ms both}
+.reduce-motion .plan-top.is-swap,.reduce-motion .plan-edithead.is-in{animation:none}
+@media (prefers-reduced-motion:reduce){.plan-top.is-swap,.plan-edithead.is-in{animation:none}}
 .plan-selcount{min-height:1.25em;margin:8px 4px 10px;font-size:var(--fs-title1,28px);font-weight:700;letter-spacing:-.01em}
 .plan-editbar{
   position:fixed;z-index:60;bottom:0;inset-inline:0;
@@ -4358,6 +4442,30 @@ button.wl-summary{width:100%;padding:0 0 10px;text-align:start;border-radius:var
 .plan-editbar button.danger{color:var(--danger-ink)}
 .plan-editbar button.apart{margin-inline-start:12px;border-inline-start:var(--hair) solid var(--sep)}
 .plan-editbar button:disabled{opacity:.4}
+/* Edit mode motion (Plan.jsx phase, motion recommendation): the check circles and grips fade in 180 ms with a 12 px
+   slide, the titles shift 34-36 px over 260 (the layout is already final, so it is a transform from the old place),
+   the bar rises 300 ms --ease and leaves 220 --ease-exit, the pill fades out 140. First 12 rows of a group only.
+   Reduce Motion: Plan.jsx sets no phase; the twins below cover a setting that changes mid-way. */
+.plan{--dx:1}
+[dir="rtl"] .plan{--dx:-1}
+@keyframes edit-from{from{opacity:0;transform:translateX(calc(var(--dx)*var(--s)*1px))}}
+@keyframes edit-shift{from{transform:translateX(calc(var(--dx)*var(--s)*1px))}}
+@keyframes edit-bar-in{from{transform:translateY(100%)}}
+@keyframes edit-bar-out{to{transform:translateY(100%)}}
+@keyframes edit-pill-out{to{opacity:0}}
+.is-edit-in .plan-group>:nth-child(-n+12) .plan-check{--s:-12;animation:edit-from 180ms var(--ease) backwards}
+.is-edit-in .plan-group>:nth-child(-n+12) .plan-grip{--s:12;animation:edit-from 180ms var(--ease) backwards}
+.is-edit-in .plan-group>:nth-child(-n+12) .plan-check~:is(.lrow-i,.grow){--s:-34;animation:edit-shift 260ms var(--ease)}
+.is-edit-in .plan-group>:nth-child(-n+12) .plan-check~.bm-mini-wrap{--s:36;animation:edit-shift 260ms var(--ease)}
+.is-edit-out .plan-group>:nth-child(-n+12) .plan-routine>:is(.lrow-i,.grow){--s:34;animation:edit-shift 260ms var(--ease)}
+.is-edit-out .plan-group>:nth-child(-n+12) .plan-routine>.bm-mini-wrap{--s:-36;animation:edit-shift 260ms var(--ease)}
+.plan-editbar{animation:edit-bar-in 300ms var(--ease)}
+.plan-editbar.is-leaving{animation:edit-bar-out 220ms var(--ease-exit) forwards;pointer-events:none}
+.plan-pill.is-away{animation:edit-pill-out 140ms ease-out forwards;pointer-events:none}
+.plan-pill.is-back{animation:drag-fade 180ms ease-out}
+.plan-starred-bar .ss{animation:drag-fade 140ms ease-out}
+.reduce-motion .plan-routes[class*="is-edit-"] :is(.plan-check,.plan-grip,.lrow-i,.grow,.bm-mini-wrap),.reduce-motion .plan-editbar,.reduce-motion .plan-pill,.reduce-motion .plan-starred-bar .ss{animation:none!important}
+@media (prefers-reduced-motion:reduce){.plan-routes[class*="is-edit-"] :is(.plan-check,.plan-grip,.lrow-i,.grow,.bm-mini-wrap),.plan-editbar,.plan-pill,.plan-starred-bar .ss{animation:none!important}}
 
 
 /* Tempo (#572, components/Tempo.jsx): the tag on an exercise, the picker's big readout and the
@@ -4867,7 +4975,25 @@ button.wl-summary{width:100%;padding:0 0 10px;text-align:start;border-radius:var
 .look-sw{display:grid;grid-template-columns:repeat(6,1fr);justify-items:center;row-gap:10px;padding:4px 0}
 .look-s{width:44px;height:44px;display:flex;align-items:center;justify-content:center;border-radius:50%}
 .look-s>span{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center}
-.look-s.on>span{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--label)}
+/* Colour and icon motion (motion recommendation): the ring and check 160 ms (check .85 to 1), the preview tile's old colour
+   fades out over the new one 180 ms (a stacked layer), the old glyph out 90 and the new in 160 from .92, the colour name 100. */
+.look-s>span{position:relative}
+.look-s>span::after{content:'';position:absolute;inset:0;border-radius:50%;box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--label);opacity:0;pointer-events:none;transition:opacity 160ms var(--ease)}
+.look-s.on>span::after{opacity:1}
+.look-s>span>.icn{animation:look-check 160ms var(--ease)}
+.look-tile{position:relative;isolation:isolate}
+.look-old{position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;animation:look-old 180ms linear forwards}
+.look-g,.look-gout{display:flex;align-items:center;justify-content:center}
+.look-gout{position:absolute;inset:0;pointer-events:none;animation:look-gout 90ms ease-out forwards}
+.look-gin{animation:look-gin 160ms var(--ease) 90ms backwards}
+.look-cn{animation:drag-fade 100ms ease-out}
+@keyframes look-check{from{opacity:0;transform:scale(.85)}}
+@keyframes look-old{to{opacity:0}}
+@keyframes look-gout{to{opacity:0}}
+@keyframes look-gin{from{opacity:0;transform:scale(.92)}}
+.reduce-motion .look-s>span::after{transition:none}
+.reduce-motion .look-s>span>.icn,.reduce-motion .look-old,.reduce-motion .look-gout,.reduce-motion .look-gin,.reduce-motion .look-cn{animation:none}
+@media (prefers-reduced-motion:reduce){.look-s>span::after{transition:none}.look-s>span>.icn,.look-old,.look-gout,.look-gin,.look-cn{animation:none}}
 .look-grid{grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:6px}
 .look-grid .glyph-cell{border-radius:50%;font-size:1.4rem}
 .look-cn{min-height:1.4em;margin:8px 0 18px;text-align:center;font-weight:600;font-size:var(--fs-subhead)}

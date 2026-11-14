@@ -27,7 +27,7 @@ beforeEach(() => {
       routine('d', 'Loose fav', { fav: true }), routine('e', 'Gone', { archived: true, fav: true })],
     routineFolders: [{ name: 'Block 2', current: true }, { name: 'Hyper' }], week: {}, dayPlan: {} }, user: null }))
 })
-afterEach(() => { act(() => root.unmount()); host.remove() })
+afterEach(() => { act(() => root.unmount()); host.remove(); vi.useRealTimers(); document.documentElement.className = ''; document.querySelectorAll('body > [inert]').forEach(n => n.remove()) })
 
 const mount = () => act(() => root.render(<Plan />))
 const click = el => act(() => { el.dispatchEvent(new MouseEvent('click', { bubbles: true })) })
@@ -65,5 +65,45 @@ describe('Starred filter', () => {
     expect(star().getAttribute('aria-pressed')).toBe('true')
     click(star())
     expect(localStorage.getItem(KEY)).toBeNull()
+  })
+
+  const subsOf = () => [...host.querySelectorAll('.plan-routine .ss')].map(e => e.textContent)
+  const showAll = () => click([...host.querySelectorAll('.plan-starred-bar button')].find(b => b.textContent === 'Show all'))
+
+  it('on: the subtitles carry the new text at once, hidden by a class for 320 ms (CSS only)', () => {
+    vi.useFakeTimers()
+    mount()
+    click(star())
+    const cls = () => host.querySelector('.plan-routes').classList.contains('is-fav-on')
+    expect(subsOf().some(x => x.includes('Hyper'))).toBe(true)
+    expect(cls()).toBe(true)
+    act(() => { vi.advanceTimersByTime(321) }); expect(cls()).toBe(false)
+  })
+
+  it('off: the cards fade in with their rows for 320 ms; the count bar leaves as an inert copy', () => {
+    vi.useFakeTimers()
+    Element.prototype.animate = function () { return {} }
+    mount()
+    click(star())
+    act(() => { vi.advanceTimersByTime(320) })
+    showAll()
+    expect(host.querySelector('.plan-routes').classList.contains('is-fav-off')).toBe(true)
+    expect([...document.querySelectorAll('body > [inert]')].some(n => n.querySelector('.plan-starred-bar') || n.classList.contains('plan-starred-bar'))).toBe(true)
+    // The starred rows leave as a copy too (never an empty list), without the keys the live rows are found by.
+    const copy = [...document.querySelectorAll('body > [inert]')].find(n => n.querySelector('.plan-group .plan-routine'))
+    expect(copy).toBeTruthy()
+    expect(copy.querySelector('[data-flip-key]')).toBeNull()
+    act(() => { vi.advanceTimersByTime(320) })
+    expect(host.querySelector('.plan-routes').classList.contains('is-fav-off')).toBe(false)
+    delete Element.prototype.animate
+  })
+
+  it('Reduce Motion: no hold on the subtitles, no card class, no copy', () => {
+    document.documentElement.classList.add('reduce-motion')
+    mount()
+    click(star())
+    expect(subsOf().some(x => x.includes('Hyper'))).toBe(true)
+    showAll()
+    expect(host.querySelector('.plan-routes').classList.contains('is-fav-off')).toBe(false)
   })
 })

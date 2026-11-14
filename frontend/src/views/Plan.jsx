@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
@@ -34,10 +34,13 @@ import {
   chooseRotation, chooseFixedWeek, sequenceOf, isSimpleSequence, segmentAt, REST,
 } from '../lib/rotation.js'
 import { isOn } from '../lib/modules.js'
-import { activeRoutines, currentFolder, folderList, folderOf, isLive, moveToFolder, reorderFolders } from '../lib/routine-folders.js'
+import { activeRoutines, currentFolder, folderList, folderOf, isLive, reorderFolders } from '../lib/routine-folders.js'
 import { useLongPressDrag } from '../lib/use-long-press-drag.js'
 import { deleteLive } from '../lib/routine-archive.js'
-import { routineMenu, folderMenu, duplicateRoutine, moveSheet, withUndo, archiveIdsWithUndo } from '../components/RoutineMenus.jsx'
+import { listMove, afterSheet } from '../lib/list-motion.js'
+import { still } from '../lib/flip.js'
+import ExitFade, { routeLeaving } from '../components/ExitFade.jsx'
+import { routineMenu, folderMenu, duplicateRoutine, moveSheet, moveIds, withUndo, archiveIdsWithUndo } from '../components/RoutineMenus.jsx'
 import { isFavRoutine } from '../lib/routine-favs.js'
 import RoutineRow, { MoreButton, dragOf } from '../components/RoutineRow.jsx'
 import { folderNameSheet } from '../components/RoutineFolder.jsx'
@@ -62,16 +65,16 @@ export function deleteRoutineWithUndo(id) {
   const snap = routineSnapshot(st.S, id)
   if (!snap) return false
   const before = st.S
-  st.update(s => { deleteRoutine(s, id) })
+  listMove(() => st.update(s => { deleteRoutine(s, id) }))
   // What the removal moved (weekdays, reschedules, the loop), for the Undo to mark as put back:
   // a change another device made to one of them before it saw the removal then still wins.
   snap.marks = undoMarks(before, useStore.getState().S)
-  useUI.getState().toast(t('“{0}” gone.', snap.routine.name), { action: t('Undo'), onAction: () => undoDeleteRoutine(snap) })
+  afterSheet(() => useUI.getState().toast(t('“{0}” gone.', snap.routine.name), { action: t('Undo'), onAction: () => undoDeleteRoutine(snap) }))
   return true
 }
 export function undoDeleteRoutine(snap) {
   let ok = false
-  useStore.getState().update(s => { ok = restoreRoutine(s, snap); if (ok && snap.marks) markUndone(s, snap.marks) })
+  listMove(() => useStore.getState().update(s => { ok = restoreRoutine(s, snap); if (ok && snap.marks) markUndone(s, snap.marks) }), { delay: '0ms', enterDelay: 100 })
   // False when a sync brought it back first (another device's Undo, or its later edit).
   if (!ok) useUI.getState().toast(t('It’s already back.'))
   return ok
@@ -193,22 +196,37 @@ export default function Plan() {
   const progChip = programmeChip(S)
 
   const picking = view === 'routines' && editing
+  // Leaving Plan for another route unmounts every ExitFade below: none of them may leave a copy over the new screen.
+  useLayoutEffect(() => { routeLeaving(false); return () => routeLeaving(true) }, [])
+  // Edit swaps the header for its bar: the header leaves as a copy (ExitFade, 100 ms) and, coming back on
+  // Done, fades in 180 ms. Nothing here waits on it; Reduce Motion sets no class and makes no copy.
+  const [swap, setSwap] = useState(false)
+  const firstPick = useRef(true)
+  useLayoutEffect(() => {
+    if (firstPick.current) { firstPick.current = false; return }
+    if (still()) return
+    setSwap(true)
+    const id = setTimeout(() => setSwap(false), 320)
+    return () => clearTimeout(id)
+  }, [picking])
   return <div className="narrow plan">
-    {!picking && <div className="hdr">
-      <SeasonDeco spot="header-bats" />
-      <div><h1>{t('Plan')}</h1><div className="sub">{mode === 'rotation' ? t('Your routines in a loop') : t('Your weekly routine')}</div></div>
-      <div className="hdr-actions">
-        {showCoach && <Button size="sm" variant="tinted" icon="sparkles" onClick={() => nav('/coach')}>{t('Coach')}</Button>}
-        {view === 'routines' && activeRoutines(S).length > 0 && <button ref={editBtn} className="plan-textbtn plan-edit" onClick={() => setEditing(true)}>{t('Edit')}</button>}
-        <button className="iconbtn" data-tour="plan-menu" onClick={openMenu} aria-label={t('Plan options')} title={t('Plan options')}><Icon name="share" /></button>
-      </div>
-    </div>}
     <input ref={fileRef} type="file" accept="application/json,.json" onChange={pickFile} hidden />
-    {!picking && <Segmented className="plan-views" tour="plan-views" value={view} onChange={setView}
-      options={[{ value: 'schedule', label: t('Schedule') }, { value: 'routines', label: t('Routines') }]} />}
-    {!picking && progChip && <button type="button" className="prog-strip" onClick={() => nav('/plan/programmes')}>
-      <Icon name="calendar" /><span className="grow">{S.programmes?.[S.programme?.id]?.name || t('Programme')}</span><span className="tag acc">{progChip}</span>
-    </button>}
+    {!picking && <ExitFade className={'plan-top' + (swap ? ' is-swap' : '')}>
+      <div className="hdr">
+        <SeasonDeco spot="header-bats" />
+        <div><h1>{t('Plan')}</h1><div className="sub">{mode === 'rotation' ? t('Your routines in a loop') : t('Your weekly routine')}</div></div>
+        <div className="hdr-actions">
+          {showCoach && <Button size="sm" variant="tinted" icon="sparkles" onClick={() => nav('/coach')}>{t('Coach')}</Button>}
+          {view === 'routines' && activeRoutines(S).length > 0 && <button ref={editBtn} className="plan-textbtn plan-edit" onClick={() => setEditing(true)}>{t('Edit')}</button>}
+          <button className="iconbtn" data-tour="plan-menu" onClick={openMenu} aria-label={t('Plan options')} title={t('Plan options')}><Icon name="share" /></button>
+        </div>
+      </div>
+      <Segmented className="plan-views" tour="plan-views" value={view} onChange={setView}
+        options={[{ value: 'schedule', label: t('Schedule') }, { value: 'routines', label: t('Routines') }]} />
+      {progChip && <button type="button" className="prog-strip" onClick={() => nav('/plan/programmes')}>
+        <Icon name="calendar" /><span className="grow">{S.programmes?.[S.programme?.id]?.name || t('Programme')}</span><span className="tag acc">{progChip}</span>
+      </button>}
+    </ExitFade>}
     {view === 'routines'
       ? <Routines S={S} update={update} nav={nav} edit={editing} setEdit={setEditing} />
       : <Schedule S={S} update={update} nav={nav} mode={mode} />}
@@ -460,14 +478,8 @@ export function reorderWithin(s, pred, from, to) {
   s.routines.splice(to < rest.length ? s.routines.indexOf(rest[to]) : s.routines.length, 0, m)
 }
 
-/** A drop on a folder (or '' for Plan itself): the routine goes there, last in its group. */
-export function dropRoutine(update, id, folder) {
-  update(s => {
-    moveToFolder(s, [id], folder)
-    const i = s.routines.findIndex(r => r.id === id)
-    if (i >= 0) s.routines.push(...s.routines.splice(i, 1))
-  })
-}
+/** A drop on a folder (or '' for Plan itself): the routine goes there, last in its group, with the Move toast and its Undo. */
+export const dropRoutine = (id, folder) => moveIds([id], folder, false, true)
 
 function Routines({ S, update, nav, edit, setEdit }) {
   const selectAll = useRef(null)
@@ -479,6 +491,49 @@ function Routines({ S, update, nav, edit, setEdit }) {
     setStarredNow(v)
     try { v ? localStorage.setItem('og_plan_starred', '1') : localStorage.removeItem('og_plan_starred') } catch { /* private mode: the filter just isn't remembered */ }
   }
+  // Edit mode's motion: checks, grips and titles slide in (`in`) or the titles settle back (`out`), the Edit bar
+  // rises or leaves, the pill fades. One phase class for 320 ms, so a row that mounts later in Edit stays still.
+  // Nothing here waits on it; Reduce Motion sets no phase at all.
+  const [phase, setPhase] = useState('')
+  const wasEdit = useRef(edit)
+  useLayoutEffect(() => {
+    if (wasEdit.current === edit) return
+    wasEdit.current = edit
+    if (still()) return
+    setPhase(edit ? 'in' : 'out')
+    const id = setTimeout(() => setPhase(''), 320)
+    return () => clearTimeout(id)
+  }, [edit])
+  // The header and the Edit bar differ in height, so the list would jump when Edit starts or ends: it
+  // slides once from where it was (transform only, 260 ms --ease after 40 ms). Reduce Motion: it just moves.
+  const routesEl = useRef(null)
+  const listY = useRef(null)
+  const seenEdit = useRef(edit)
+  useLayoutEffect(() => {
+    const el = routesEl.current
+    const y = el ? el.getBoundingClientRect().top + window.scrollY : null
+    const was = listY.current
+    listY.current = y
+    if (seenEdit.current === edit) return
+    seenEdit.current = edit
+    if (still() || y == null || was == null || !el.animate || Math.abs(was - y) < 1) return
+    el.animate([{ transform: `translateY(${was - y}px)` }, { transform: 'none' }], { duration: 260, delay: 40, easing: 'cubic-bezier(.32,.72,0,1)', fill: 'backwards' })
+  })
+  // The Favourites filter: rows that leave fade, the rest move or fade in (lib/list-motion.js); a row that
+  // would travel more than 160 px fades in at its new place.
+  // `favPhase` (320 ms) is a class only: 'on' keeps the subtitles hidden until the rows have landed, 'off' fades the
+  // group cards in with their rows, so no card shows empty. Reduce Motion: no phase.
+  const [favPhase, setFavPhase] = useState('')
+  const favTm = useRef()
+  const starGone = useRef(false)   // Favourites off: the starred list leaves as a copy, so the list is never empty
+  useEffect(() => () => clearTimeout(favTm.current), [])
+  const showStarred = v => listMove(() => {
+    setStarred(v)
+    if (still()) return
+    starGone.current = !v
+    setFavPhase(v ? 'on' : 'off')
+    clearTimeout(favTm.current); favTm.current = setTimeout(() => { setFavPhase(''); starGone.current = false }, 320)
+  }, { far: 160, enterDelay: 60 })
   const swipe = workoutControls(S).swipeSets
   // Archived routines are not listed here (they have their own screen); they keep their place in S.routines.
   const routines = activeRoutines(S)
@@ -499,7 +554,7 @@ function Routines({ S, update, nav, edit, setEdit }) {
   const reorderLoose = useListReorder(loose.length, moveIn(inLoose))
   // Long-press drag (not in Edit, which has its grips): a drop between rows reorders within the
   // group, a drop on a folder row or the current plan block moves the routine there.
-  const dragOpts = { onDropOn: (folder, id) => dropRoutine(update, id, folder), nameOf: x => S.routines.find(r => r.id === x)?.name ?? (x || t('Not in a folder')) }
+  const dragOpts = { onDropOn: (folder, id) => dropRoutine(id, folder), nameOf: x => S.routines.find(r => r.id === x)?.name ?? (x || t('Not in a folder')) }
   const dragCur = useLongPressDrag({ ...dragOpts, listRef: reorderCur.listRef, rows: curRoutines.map(r => r.id), onReorder: moveIn(inCur) })
   const dragLoose = useLongPressDrag({ ...dragOpts, listRef: reorderLoose.listRef, rows: loose.map(r => r.id), onReorder: moveIn(inLoose) })
   const lifted = dragCur.lifted || dragLoose.lifted
@@ -555,43 +610,45 @@ function Routines({ S, update, nav, edit, setEdit }) {
   </>
   // In Edit a folder is only reordered: no tap, no "…", just the grip.
   const folderRow = (key, tile, name, count, onOpen, onMenu, grip, drop) => grip
-    ? <div key={key} className="item plan-folder is-edit" data-reorder-row="" style={grip.style}>
+    ? <div key={key} data-flip-key={key} className="item plan-folder is-edit" data-reorder-row="" style={grip.style}>
       {folderText(tile, name, count)}
       {grip.grip && <button type="button" className="plan-grip" aria-label={t('Move {0}', said(name))} title={t('Drag to reorder')} {...grip.handle}><Icon name="grip" /></button>}
     </div>
-    : <div key={key} className={'item plan-folder' + (drop && hot(name) ? ' is-drop' : '')} {...(drop || {})} {...tappable(onOpen)}>
+    : <div key={key} data-flip-key={key} className={'item plan-folder' + (drop && hot(name) ? ' is-drop' : '')} {...(drop || {})} {...tappable(onOpen)}>
       {folderText(tile, name, count)}
       {drop && hot(name) ? here : <>{onMenu && <MoreButton name={name} onClick={onMenu} />}<Icon name="chevronRight" className="chev" /></>}
     </div>
   const starredRoutines = routines.filter(isFavRoutine)
 
   return <>
-    {edit && <>
+    {edit && <ExitFade className={'plan-edithead' + (phase === 'in' ? ' is-in' : '')}>
       <div className="row between plan-routines-bar">
         <button ref={selectAll} className="plan-textbtn" onClick={() => setSel(allPicked ? [] : shown.map(r => r.id))}>{allPicked ? t('Select none') : t('Select all')}</button>
         <button className="plan-textbtn" onClick={leave}>{t('Done')}</button>
       </div>
       <h2 className="plan-selcount" role="status">{ids.length ? t('{0} selected', ids.length) : t('Select items')}</h2>
-    </>}
-    {routines.length || folders.length || archived ? <div className={'plan-routes' + (edit ? ' is-editing' : '') + (lifted ? ' is-dragging' : '') + (starred && !edit ? ' is-starred' : '')}>
+    </ExitFade>}
+    {routines.length || folders.length || archived ? <div ref={routesEl} className={'plan-routes' + (edit ? ' is-editing' : '') + (phase ? ' is-edit-' + phase : '') + (favPhase ? ' is-fav-' + favPhase : '') + (lifted ? ' is-dragging' : '') + (starred && !edit ? ' is-starred' : '')}>
       {!edit && starred
           ? (starredRoutines.length
             ? <>
-              <div className="plan-starred-bar">
-                <span className="ss">{t('{0} of {1} routines', starredRoutines.length, routines.length)}</span>
-                <button className="plan-textbtn" onClick={() => setStarred(false)}>{t('Show all')}</button>
-              </div>
-              {group('starred', starredRoutines.map(r => rowOf(r, cur && at(cur)(r) ? t('Current plan') : folderOf(r))), 'routine-list plan-routines')}
+              <ExitFade className="plan-starred-bar">
+                <span key={starredRoutines.length} className="ss">{t('{0} of {1} routines', starredRoutines.length, routines.length)}</span>
+                <button className="plan-textbtn" onClick={() => showStarred(false)}>{t('Show all')}</button>
+              </ExitFade>
+              <ExitFade when={() => starGone.current}>
+                {group('starred', starredRoutines.map(r => rowOf(r, cur && at(cur)(r) ? t('Current plan') : folderOf(r))), 'routine-list plan-routines')}
+              </ExitFade>
             </>
             : <div className="plan-fav-empty">
               <span className="plan-fav-i"><Icon name="star" /></span>
               <h3>{t('No favourites yet.')}</h3>
               <p>{t('Open the menu on a routine and pick Add to favourites. It will show here.')}</p>
-              <button type="button" className="plan-textbtn" onClick={() => setStarred(false)}>{t('Show all routines')}</button>
+              <button type="button" className="plan-textbtn" onClick={() => showStarred(false)}>{t('Show all routines')}</button>
             </div>)
           : <>
             {cur && group('cur', [
-              <div key="cur" className={'item plan-current' + (hot(cur.name) ? ' is-drop' : '')} {...dragCur.targetProps(cur.name)}>
+              <div key="cur" data-flip-key={'f' + cur.name} className={'item plan-current' + (hot(cur.name) ? ' is-drop' : '')} {...dragCur.targetProps(cur.name)}>
                 <span className="lrow-i plan-pin"><Icon name="pushpin" /></span>
                 <div className="grow"><div className="tt">{cur.name}</div><div className="ss"><b>{t('Current plan')}</b> · {routineCount(cur.live)}</div></div>
                 {hot(cur.name) ? here : !edit && <MoreButton name={cur.name} onClick={() => folderMenu(cur.name)} />}
@@ -610,14 +667,14 @@ function Routines({ S, update, nav, edit, setEdit }) {
     </div> : <EmptyState icon="clipboard" title={t('No routines yet.')} text={t('Make one, or grab the starter plan to get going.')}>
       <Button variant="tinted" icon="clipboard" onClick={starterPlanSheet}>{t('Load starter plan')}</Button>
     </EmptyState>}
-    {edit && <div className="plan-editbar">
+    {(edit || phase === 'out') && <div className={'plan-editbar' + (edit ? '' : ' is-leaving')} inert={!edit || undefined}>
       <button type="button" disabled={!ids.length} onClick={archiveSel}><Icon name="archive" />{t('Archive')}</button>
       <button type="button" disabled={!ids.length} onClick={() => moveSheet(ids)}><Icon name="folder" />{t('Move to folder')}</button>
       <button type="button" className="danger apart" disabled={!ids.length} onClick={deleteSel}><Icon name="trash" />{t('Delete')}</button>
     </div>}
     <div className="vh" role="status" aria-live="polite">{dragCur.announce || dragLoose.announce}</div>
-    {!edit && !lifted && <div className="plan-pill">
-      <button type="button" className="plan-pill-star" aria-label={t('Favourites')} aria-pressed={starred} onClick={() => setStarred(!starred)}>
+    {((!edit && !lifted) || phase === 'in') && <div className={'plan-pill' + (edit ? ' is-away' : phase === 'out' ? ' is-back' : '')} inert={edit || undefined} aria-hidden={edit || undefined}>
+      <button type="button" className="plan-pill-star" aria-label={t('Favourites')} aria-pressed={starred} onClick={() => showStarred(!starred)}>
         <Icon name={starred ? 'starFill' : 'star'} />{starred && <span>{t('Favourites')}</span>}
       </button>
       <button type="button" className="plan-pill-new" data-tour="plan-new" onClick={newMenu}><Icon name="plus" />{t('New')}</button>

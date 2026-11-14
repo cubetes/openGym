@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
+import { flushSync } from 'react-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useLongPressDrag } from './use-long-press-drag.js'
 import * as haptics from './haptics.js'
@@ -20,7 +21,7 @@ function Harness() {
   d = useLongPressDrag({ listRef, rows: ['a', 'b', 'c'], onReorder, onDropOn, nameOf: x => x.toUpperCase() })
   return (
     <div>
-      <div id="t" {...d.targetProps('folder1')} />
+      <div id="t" {...d.targetProps('folder1')}><div className="ss" /></div>
       <div id="list" ref={listRef} style={{ overflowY: 'auto' }}>
         {['a', 'b', 'c'].map(id => <div key={id} id={id} {...d.rowProps(id)} />)}
       </div>
@@ -201,5 +202,138 @@ describe('over another list', () => {
     fire(window, 'pointermove', 10, 400)
     expect(d.over).toEqual({ kind: 'target', key: 'other' })
     expect(d.drag.dy).toBe(420 - 100)
+  })
+
+  describe('motion', () => {
+    afterEach(() => { document.documentElement.classList.remove('reduce-motion') })
+
+    it('dips the row at 120 ms of the hold (data-cue) and clears it at the lift', () => {
+      fire($('a'), 'pointerdown', 10, 120)
+      act(() => { vi.advanceTimersByTime(119) })
+      expect($('a').hasAttribute('data-cue')).toBe(false)
+      act(() => { vi.advanceTimersByTime(1) })
+      expect($('a').hasAttribute('data-cue')).toBe(true)
+      act(() => { vi.advanceTimersByTime(330) })
+      expect(d.lifted).toBe('a')
+      expect($('a').hasAttribute('data-cue')).toBe(false)
+    })
+
+    it('a scroll away from the cue lets go of it', () => {
+      fire($('a'), 'pointerdown', 10, 120)
+      act(() => { vi.advanceTimersByTime(130) })
+      fire(window, 'pointermove', 10, 140)
+      expect($('a').hasAttribute('data-cue')).toBe(false)
+    })
+
+    it('reads the row layout again only after the finger moved 2 px', () => {
+      fire($('a'), 'pointerdown', 10, 120)
+      act(() => { vi.advanceTimersByTime(450) })
+      const spy = vi.spyOn($('b'), 'getBoundingClientRect')
+      fire(window, 'pointermove', 10, 121)
+      expect(spy).not.toHaveBeenCalled()
+      fire(window, 'pointermove', 10, 123)
+      expect(spy).toHaveBeenCalled()
+    })
+
+    it('a reorder drop settles the row from where it was let go (transform, 280 ms)', () => {
+      fire($('a'), 'pointerdown', 10, 120)
+      act(() => { vi.advanceTimersByTime(450) })
+      fire(window, 'pointermove', 10, 235)
+      let reads = 0
+      $('a').getBoundingClientRect = () => rect(reads++ < 2 ? 200 : 100) // lifted at 200, home at 100
+      fire(window, 'pointerup', 10, 235)
+      expect($('a').style.transition).toContain('transform 280ms')
+      act(() => { $('a').dispatchEvent(new Event('transitionend')) })
+      expect($('a').style.transition).toBe('')
+    })
+
+    it('a store write that renders before the lift clears still settles the row', () => {
+      let n = 0; const subs = new Set()
+      const store = { get: () => n, sub: f => { subs.add(f); return () => subs.delete(f) } }
+      onReorder = vi.fn(() => { n++; flushSync(() => subs.forEach(f => f())) }) // a sync-lane render, ahead of the hook's own state
+      function Store() {
+        React.useSyncExternalStore(store.sub, store.get)
+        return <Harness />
+      }
+      act(() => root.render(<Store />))
+      ;['a', 'b', 'c'].forEach((id, i) => { $(id).getBoundingClientRect = () => rect(100 + i * 60) })
+      fire($('a'), 'pointerdown', 10, 120)
+      act(() => { vi.advanceTimersByTime(450) })
+      fire(window, 'pointermove', 10, 175) // over b
+      let reads = 0
+      $('a').getBoundingClientRect = () => rect(reads++ < 2 ? 200 : 100)
+      fire(window, 'pointerup', 10, 175)
+      expect(onReorder).toHaveBeenCalled()
+      expect($('a').style.transition).toContain('transform 280ms')
+    })
+
+    it('a drop into a folder flies a copy and ticks the target, then cleans up', () => {
+      const anim = { onfinish: null }
+      const animate = vi.fn(() => anim)
+      window.Element.prototype.animate = animate
+      fire($('a'), 'pointerdown', 10, 120)
+      act(() => { vi.advanceTimersByTime(450) })
+      fire(window, 'pointermove', 10, 20)
+      fire(window, 'pointerup', 10, 20)
+      expect(animate).toHaveBeenCalled()
+      expect(document.querySelector('.drag-ghost')).not.toBeNull()
+      expect(document.querySelector('.drag-slot-ghost')).not.toBeNull()
+      act(() => { vi.advanceTimersByTime(200) })
+      expect($('t').querySelector('.ss').classList.contains('drop-tick')).toBe(true)
+      expect(document.querySelector('.drag-ghost').getAttribute('aria-hidden')).toBe('true')
+      expect(document.querySelector('.drag-ghost').inert).toBe(true)
+      act(() => { anim.onfinish() })
+      expect(document.querySelector('.drag-ghost')).toBeNull()
+      delete window.Element.prototype.animate
+    })
+
+    it('the flying copy holds its opacity to 60% of the flight and is gone by 85%', () => {
+      const animate = window.Element.prototype.animate = vi.fn(() => ({}))
+      fire($('a'), 'pointerdown', 10, 120)
+      act(() => { vi.advanceTimersByTime(450) })
+      fire(window, 'pointermove', 10, 20)
+      fire(window, 'pointerup', 10, 20)
+      const kf = animate.mock.calls.at(-1)[0]
+      const op = o => kf.filter(k => k.opacity !== undefined && (k.offset ?? (k === kf[0] ? 0 : 1)) === o)[0]?.opacity
+      expect([op(0), op(.6), op(.85), op(1)]).toEqual([1, 1, 0, 0])
+      delete window.Element.prototype.animate
+    })
+
+    it('a drop into a list with no target of its own ticks nothing in it', () => {
+      const area = document.createElement('div'); area.setAttribute('data-drop-area', 'loose')
+      area.innerHTML = '<div><span class="ss">x</span></div>'
+      host.appendChild(area)
+      window.Element.prototype.animate = vi.fn(() => ({}))
+      const a = document.querySelector('[data-drop-area="loose"]')
+      a.getBoundingClientRect = () => rect(500, 200)
+      fire($('a'), 'pointerdown', 10, 120)
+      act(() => { vi.advanceTimersByTime(450) })
+      fire(window, 'pointermove', 10, 550)
+      fire(window, 'pointerup', 10, 550)
+      act(() => { vi.advanceTimersByTime(300) })
+      expect(a.querySelector('.ss').classList.contains('drop-tick')).toBe(false)
+      area.remove(); delete window.Element.prototype.animate
+    })
+
+    it('Reduce Motion: no cue, no flight, no transform transition, a 120 ms fade instead', () => {
+      document.documentElement.classList.add('reduce-motion')
+      const animate = window.Element.prototype.animate = vi.fn()
+      fire($('a'), 'pointerdown', 10, 120)
+      act(() => { vi.advanceTimersByTime(200) })
+      expect($('a').hasAttribute('data-cue')).toBe(false)
+      act(() => { vi.advanceTimersByTime(250) })
+      fire(window, 'pointermove', 10, 235)
+      fire(window, 'pointerup', 10, 235)
+      expect($('a').style.transition).toBe('')
+      expect($('a').style.transform).toBe('')
+      expect($('a').classList.contains('drop-fade')).toBe(true)
+      fire($('a'), 'pointerdown', 10, 120)
+      act(() => { vi.advanceTimersByTime(450) })
+      fire(window, 'pointermove', 10, 20)
+      fire(window, 'pointerup', 10, 20)
+      expect(animate).not.toHaveBeenCalled()
+      delete window.Element.prototype.animate
+      expect(document.querySelector('.drag-ghost')).toBeNull()
+    })
   })
 })
