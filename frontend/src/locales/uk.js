@@ -5978,4 +5978,10 @@ export default {
   "Moved {0} to {1}": "{0} переміщено до {1}",
   "Move here": "Перемістити сюди",
   "Move out to Plan": "Винести в План",
+  "Workout in progress": "Тренування триває",
+  "Opens the workout": "Відкриває тренування",
+  "{0} of {1} sets done": "Виконано підходів: {0} з {1}",
+  "Watch connected": "Годинник підключено",
+  "Watch reconnecting": "Годинник перепідключається",
+  "No watch linked": "Годинник не підключено",
 }

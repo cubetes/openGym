@@ -5992,4 +5992,10 @@ export default {
   "Moved {0} to {1}": "ย้าย {0} ไปที่ {1} แล้ว",
   "Move here": "ย้ายมาที่นี่",
   "Move out to Plan": "ย้ายไปที่แผน",
+  "Workout in progress": "กำลังออกกำลังกาย",
+  "Opens the workout": "เปิดการออกกำลังกาย",
+  "{0} of {1} sets done": "เสร็จแล้ว {0} จาก {1} เซ็ต",
+  "Watch connected": "เชื่อมต่อนาฬิกาแล้ว",
+  "Watch reconnecting": "กำลังเชื่อมต่อนาฬิกาอีกครั้ง",
+  "No watch linked": "ไม่มีนาฬิกาเชื่อมต่อ",
 }

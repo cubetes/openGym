@@ -5981,4 +5981,10 @@ export default {
   "Moved {0} to {1}": "{0} déplacée vers {1}",
   "Move here": "Déplacer ici",
   "Move out to Plan": "Sortir vers Plan",
+  "Workout in progress": "Séance en cours",
+  "Opens the workout": "Ouvre la séance",
+  "{0} of {1} sets done": "{0} séries sur {1} terminées",
+  "Watch connected": "Montre connectée",
+  "Watch reconnecting": "Montre en reconnexion",
+  "No watch linked": "Aucune montre connectée",
 }

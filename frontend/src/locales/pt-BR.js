@@ -4351,6 +4351,12 @@ export const PT_BR_OVERRIDES = {
   "Delete {0} for good? Your past workouts stay in History.": "Excluir {0} para sempre? Seus treinos anteriores ficam no Histórico.",
   "{0} deleted.": "{0} excluídas.",
   "“{0}” restored.": "“{0}” restaurada.",
+  "Workout in progress": "Treino em andamento",
+  "Opens the workout": "Abre o treino",
+  "{0} of {1} sets done": "{0} de {1} séries feitas",
+  "Watch connected": "Relógio conectado",
+  "Watch reconnecting": "Reconectando o relógio",
+  "No watch linked": "Nenhum relógio conectado",
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

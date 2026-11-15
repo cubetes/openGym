@@ -6028,4 +6028,10 @@ export default {
   "Moved {0} to {1}": "{0} flyttad till {1}",
   "Move here": "Flytta hit",
   "Move out to Plan": "Flytta ut till Plan",
+  "Workout in progress": "Pass pågår",
+  "Opens the workout": "Öppnar passet",
+  "{0} of {1} sets done": "{0} av {1} set klara",
+  "Watch connected": "Klockan är ansluten",
+  "Watch reconnecting": "Klockan återansluter",
+  "No watch linked": "Ingen klocka ansluten",
 }

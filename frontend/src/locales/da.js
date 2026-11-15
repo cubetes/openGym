@@ -5921,4 +5921,10 @@ export default {
   "Moved {0} to {1}": "{0} flyttet til {1}",
   "Move here": "Flyt hertil",
   "Move out to Plan": "Flyt ud til Plan",
+  "Workout in progress": "Træning i gang",
+  "Opens the workout": "Åbner træningen",
+  "{0} of {1} sets done": "{0} af {1} sæt færdige",
+  "Watch connected": "Ur forbundet",
+  "Watch reconnecting": "Ur forbinder igen",
+  "No watch linked": "Intet ur forbundet",
 }

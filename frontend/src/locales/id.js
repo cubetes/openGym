@@ -5946,4 +5946,10 @@ export default {
   "Moved {0} to {1}": "{0} dipindahkan ke {1}",
   "Move here": "Pindah ke sini",
   "Move out to Plan": "Pindah ke Rencana",
+  "Workout in progress": "Latihan berlangsung",
+  "Opens the workout": "Membuka latihan",
+  "{0} of {1} sets done": "{0} dari {1} set selesai",
+  "Watch connected": "Jam tangan terhubung",
+  "Watch reconnecting": "Jam tangan menyambung ulang",
+  "No watch linked": "Tidak ada jam tangan terhubung",
 };

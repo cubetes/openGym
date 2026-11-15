@@ -5974,4 +5974,10 @@ export default {
   "Moved {0} to {1}": "已將 {0} 移到 {1}",
   "Move here": "移到這裡",
   "Move out to Plan": "移出到計畫",
+  "Workout in progress": "訓練進行中",
+  "Opens the workout": "開啟訓練",
+  "{0} of {1} sets done": "已完成 {0}/{1} 組",
+  "Watch connected": "手錶已連線",
+  "Watch reconnecting": "手錶重新連線中",
+  "No watch linked": "未連線手錶",
 }

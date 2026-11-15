@@ -5947,4 +5947,10 @@ export default {
   "Moved {0} to {1}": "Đã chuyển {0} tới {1}",
   "Move here": "Chuyển vào đây",
   "Move out to Plan": "Chuyển ra Kế hoạch",
+  "Workout in progress": "Buổi tập đang diễn ra",
+  "Opens the workout": "Mở buổi tập",
+  "{0} of {1} sets done": "Đã xong {0}/{1} hiệp",
+  "Watch connected": "Đã kết nối đồng hồ",
+  "Watch reconnecting": "Đang kết nối lại đồng hồ",
+  "No watch linked": "Chưa kết nối đồng hồ",
 };

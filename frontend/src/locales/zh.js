@@ -5981,4 +5981,10 @@ export default {
   "Moved {0} to {1}": "已将 {0} 移到 {1}",
   "Move here": "移到这里",
   "Move out to Plan": "移出到计划",
+  "Workout in progress": "训练进行中",
+  "Opens the workout": "打开训练",
+  "{0} of {1} sets done": "已完成 {0}/{1} 组",
+  "Watch connected": "手表已连接",
+  "Watch reconnecting": "手表正在重新连接",
+  "No watch linked": "未连接手表",
 }

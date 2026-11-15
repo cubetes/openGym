@@ -5981,4 +5981,10 @@ export default {
   "Moved {0} to {1}": "{0}, {1} içine taşındı",
   "Move here": "Buraya taşı",
   "Move out to Plan": "Plana taşı",
+  "Workout in progress": "Antrenman sürüyor",
+  "Opens the workout": "Antrenmanı açar",
+  "{0} of {1} sets done": "{1} setin {0} tanesi bitti",
+  "Watch connected": "Saat bağlı",
+  "Watch reconnecting": "Saat yeniden bağlanıyor",
+  "No watch linked": "Bağlı saat yok",
 }

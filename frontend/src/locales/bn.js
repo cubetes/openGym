@@ -6060,4 +6060,10 @@ export default {
   "Moved {0} to {1}": "{0} সরানো হয়েছে {1}-এ",
   "Move here": "এখানে সরান",
   "Move out to Plan": "প্ল্যানে সরান",
+  "Workout in progress": "ওয়ার্কআউট চলছে",
+  "Opens the workout": "ওয়ার্কআউট খোলে",
+  "{0} of {1} sets done": "{1}-এর মধ্যে {0} সেট শেষ",
+  "Watch connected": "ঘড়ি সংযুক্ত",
+  "Watch reconnecting": "ঘড়ি আবার সংযুক্ত হচ্ছে",
+  "No watch linked": "কোনো ঘড়ি সংযুক্ত নেই",
 }

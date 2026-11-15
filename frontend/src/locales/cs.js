@@ -5947,4 +5947,10 @@ export default {
   "Moved {0} to {1}": "{0} přesunuto do {1}",
   "Move here": "Přesunout sem",
   "Move out to Plan": "Přesunout do Plánu",
+  "Workout in progress": "Trénink probíhá",
+  "Opens the workout": "Otevře trénink",
+  "{0} of {1} sets done": "{0} z {1} sérií hotovo",
+  "Watch connected": "Hodinky připojeny",
+  "Watch reconnecting": "Hodinky se znovu připojují",
+  "No watch linked": "Žádné připojené hodinky",
 }

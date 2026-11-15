@@ -5981,4 +5981,10 @@ export default {
   "Moved {0} to {1}": "{0} को {1} में ले जाया गया",
   "Move here": "यहाँ ले जाएँ",
   "Move out to Plan": "प्लान में ले जाएँ",
+  "Workout in progress": "वर्कआउट जारी है",
+  "Opens the workout": "वर्कआउट खोलता है",
+  "{0} of {1} sets done": "{1} में से {0} सेट पूरे",
+  "Watch connected": "घड़ी जुड़ी है",
+  "Watch reconnecting": "घड़ी फिर से जुड़ रही है",
+  "No watch linked": "कोई घड़ी नहीं जुड़ी",
 }

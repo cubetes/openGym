@@ -5977,4 +5977,10 @@ export default {
   "Moved {0} to {1}": "{0} perkelta į {1}",
   "Move here": "Perkelti čia",
   "Move out to Plan": "Perkelti į planą",
+  "Workout in progress": "Treniruotė vyksta",
+  "Opens the workout": "Atidaro treniruotę",
+  "{0} of {1} sets done": "Atlikta {0} iš {1} serijų",
+  "Watch connected": "Laikrodis prijungtas",
+  "Watch reconnecting": "Laikrodis jungiasi iš naujo",
+  "No watch linked": "Nėra prijungto laikrodžio",
 }

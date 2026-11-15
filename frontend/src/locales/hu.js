@@ -5984,4 +5984,10 @@ export default {
   "Moved {0} to {1}": "{0} áthelyezve ide: {1}",
   "Move here": "Áthelyezés ide",
   "Move out to Plan": "Vissza a Tervbe",
+  "Workout in progress": "Edzés folyamatban",
+  "Opens the workout": "Megnyitja az edzést",
+  "{0} of {1} sets done": "{0}/{1} sorozat kész",
+  "Watch connected": "Óra csatlakoztatva",
+  "Watch reconnecting": "Óra újracsatlakozik",
+  "No watch linked": "Nincs csatlakoztatott óra",
 }

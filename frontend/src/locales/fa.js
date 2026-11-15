@@ -5947,4 +5947,10 @@ export default {
   "Moved {0} to {1}": "{0} به {1} منتقل شد",
   "Move here": "انتقال به اینجا",
   "Move out to Plan": "انتقال به برنامه",
+  "Workout in progress": "تمرین در جریان است",
+  "Opens the workout": "تمرین را باز می‌کند",
+  "{0} of {1} sets done": "{0} از {1} ست انجام شده",
+  "Watch connected": "ساعت متصل است",
+  "Watch reconnecting": "ساعت دوباره متصل می‌شود",
+  "No watch linked": "ساعتی متصل نیست",
 }

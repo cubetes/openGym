@@ -5985,4 +5985,10 @@ export default {
   "Moved {0} to {1}": "{0} перемещено в {1}",
   "Move here": "Переместить сюда",
   "Move out to Plan": "Вынести в План",
+  "Workout in progress": "Тренировка идёт",
+  "Opens the workout": "Открывает тренировку",
+  "{0} of {1} sets done": "Выполнено подходов: {0} из {1}",
+  "Watch connected": "Часы подключены",
+  "Watch reconnecting": "Часы переподключаются",
+  "No watch linked": "Часы не подключены",
 }
