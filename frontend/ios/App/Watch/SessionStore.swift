@@ -1184,6 +1184,16 @@ final class SessionStore: NSObject, ObservableObject, WCSessionDelegate, UNUserN
                 self?.autoHoldIfDue()
             }
         }
+        // The last three seconds, one tap each, as a timed hold's: the wrist knows without a look
+        // (the workout session keeps the app running with the wrist down). Each tap is for this
+        // rest only: one paused, skipped or moved since stays quiet.
+        let left = end.timeIntervalSinceNow
+        for s in [3.0, 2.0, 1.0] where left > s + 1 {
+            DispatchQueue.main.asyncAfter(deadline: .now() + left - s) { [weak self] in
+                guard let self = self, self.restEndsAt == end, self.restPausedAt == nil, self.restHaptics, !self.isDemo else { return }
+                Haptics.count()
+            }
+        }
         guard notify, !isDemo else { return }
         let content = UNMutableNotificationContent()
         content.title = L("Rest’s over. Next set!")
