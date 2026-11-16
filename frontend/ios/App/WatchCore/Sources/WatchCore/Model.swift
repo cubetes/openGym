@@ -36,6 +36,8 @@ struct ReadySession: Codable, Equatable {
     var entries: [Entry]
     /// Apple Health's workout type for it (lib/health-connect.js plannedType, #799); none from an older phone.
     var healthType: String?
+    /// The phone's folder for it (Plan, lib/routine-folders.js); none from an older phone or for a routine in no folder.
+    var folder: String? = nil
 }
 
 struct ActiveWorkout: Codable, Equatable {
