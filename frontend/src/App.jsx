@@ -62,7 +62,7 @@ import Toast from './components/Toast.jsx'
 import SyncBanner from './components/SyncBanner.jsx'
 import RestTimer from './components/RestTimer.jsx'
 import LiveBar from './components/LiveBar.jsx'
-import { liveBarShows } from './lib/live-bar.js'
+import { liveBarHidesRest, liveBarShows } from './lib/live-bar.js'
 import TimerFlash from './components/TimerFlash.jsx'
 import { SeasonalLayer } from './components/Seasonal.jsx'
 import { WrappedLayer } from './components/WrappedEntry.jsx'
@@ -371,9 +371,11 @@ function Shell() {
   }, [inWorkout])
   // The chat owns the bottom of the screen as well: its composer sits where the tabs would be.
   // The first-launch card has no tabs either: they changed the route behind it.
+  const barHidesRest = useUI(liveBarHidesRest) // a boolean, so a rest ticking each second does not re-render the shell
   const noTabs = inWorkout || loc.pathname === '/coach' || needsMobileOnboarding || permSteps
 
   const authed = user || isGuest
+  const barOn = !noTabs && !!authed && liveBarShows(S, loc.pathname) && barHidesRest
   // The first setup is through (sign-in or "Use on this device", and the phone's permission
   // steps): "Want a 1-minute tour?" once, on a profile with nothing logged yet, or "Finish the
   // tour?" once after one was closed halfway (lib/tour.js). In the first idle moment after the
@@ -461,11 +463,12 @@ function Shell() {
           including on the sign-in screen, when the server has just ended the session. */}
       <SyncBanner />
       {!noTabs && <TabBar onStart={startOrPreview} onPick={startPickerSheet} />}
-      {!noTabs && <LiveBar />}
+      {barOn && <LiveBar />}
       {!noTabs && authed && <ScrollTopButton off={loc.pathname === '/workout'} path={loc.pathname} />}
-      {/* The live bar's rest line is the countdown wherever the bar shows. The rest keeps running in
-          the store (sounds, notifications, haptics are not RestTimer's), so unmounting only hides it. */}
-      {!(!noTabs && liveBarShows(S, loc.pathname)) && <RestTimer />}
+      {/* The live bar's rest line is the countdown for a plain rest wherever the bar shows. The rest keeps
+          running in the store (sounds, notifications, haptics are not RestTimer's), so unmounting only
+          hides it; a timed hold, a count-in and a paused rest keep the old bar (liveBarHidesRest). */}
+      {!barOn && <RestTimer />}
       {/* A circuit's clock, the whole screen (lib/circuit.js): opened from its card in the workout. */}
       <CircuitPlayer />
       <Modals />

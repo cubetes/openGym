@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { liveBarShows, liveBarState } from './live-bar.js'
+import { liveBarHidesRest, liveBarShows, liveBarState } from './live-bar.js'
 
 // The live workout bar: when it shows and what it says, worked out from the session (lib/live-bar.js).
 const set = (over = {}) => ({ w: 60, r: 8, done: false, ...over })
@@ -30,7 +30,7 @@ describe('liveBarState', () => {
   })
   it('rest counting: the countdown, progress by time left, and what is next', () => {
     const b = liveBarState(S(lifting()), { timer: { left: 72, total: 90, endsAt: 5000, forIdx: 0 } })
-    expect(b.rest).toEqual({ left: 72 })
+    expect(b.rest).toEqual({ left: 72, switch: false })
     expect(b.progress).toBe(0.8)
     expect(b.next).toBe('BENCH')
   })
@@ -91,4 +91,28 @@ describe('liveBarState', () => {
       expect(liveBarState(S(lifting()), { checking: true }).device).toBe('checking')
     })
   })
+})
+
+describe('liveBarHidesRest', () => {
+  const rest = over => ({ left: 60, total: 90, endsAt: Date.now() + 6e4, ...over })
+  it('hides the old rest bar for a running rest, a finished one, and no timer', () => {
+    expect(liveBarHidesRest({ timer: rest() })).toBe(true)
+    expect(liveBarHidesRest({ timer: rest({ ready: true }) })).toBe(true)
+    expect(liveBarHidesRest({ timer: null })).toBe(true)
+  })
+  it('keeps it for a paused rest, a timed hold and a count-in', () => {
+    expect(liveBarHidesRest({ timer: rest({ paused: true }) })).toBe(false)
+    expect(liveBarHidesRest({ timer: null, work: { left: 30, total: 30 } })).toBe(false)
+    expect(liveBarHidesRest({ timer: null, countIn: { left: 3, total: 3 } })).toBe(false)
+  })
+  it('keeps it for a rest that starts a hold by itself, until it is ready', () => {
+    expect(liveBarHidesRest({ timer: rest({ autoNext: { label: 'Plank' } }) })).toBe(false)
+    expect(liveBarHidesRest({ timer: rest({ autoNext: { label: 'Plank' }, ready: true }) })).toBe(true)
+  })
+})
+
+it('marks the pause between the two sides of a timed set', () => {
+  const t = { left: 20, total: 30, endsAt: 5000, forIdx: 0 }
+  expect(liveBarState(S(lifting()), { timer: { ...t, kind: 'switch' } }).rest.switch).toBe(true)
+  expect(liveBarState(S(lifting()), { timer: t }).rest.switch).toBe(false)
 })

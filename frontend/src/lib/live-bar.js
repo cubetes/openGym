@@ -12,6 +12,11 @@ export const liveBarShows = (S, pathname) => {
   return !!A && pathname !== '/workout' && !A.editingWorkoutId && !A.backfill && A.start > 0
 }
 
+// The capsule stands in for the old rest bar only for a plain rest counting down (and the ready state
+// after it). A timed hold, a count-in, a paused rest and a rest that starts a hold by itself keep the
+// old bar (Done, Pause, Resume, Stop auto), and the capsule steps aside while it is up.
+export const liveBarHidesRest = ({ timer, work, countIn }) => !work && !countIn && !timer?.paused && !(timer && !timer.ready && timer.autoNext)
+
 const nameOf = e => (EXIDX[e.id] ? exerciseNameText(EXIDX[e.id]) : String(e.target?.name || e.name || e.id || ''))
 // A watch row that is gone is none; one that answers is linked; delayed or not answering is still being looked for.
 const DEVICE = { live: 'linked', offline: 'none', notFound: 'none' }
@@ -35,7 +40,7 @@ export function liveBarState (S, { timer = null, live = null, rows = [], checkin
     exercise: e ? nameOf(e) : '',
     set: e && !isWarmupRow(s) ? { n: work.indexOf(s) + 1, of: work.length } : null,
     allDone: entries.length > 0 && !up,
-    rest: resting ? { left: timer.left } : null,
+    rest: resting ? { left: timer.left, switch: timer.kind === 'switch' } : null,
     next: resting && e ? nameOf(e) : '',
     start: A.start,
     pausedAt: A.pausedAt || 0,
