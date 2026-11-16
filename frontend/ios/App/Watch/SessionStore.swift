@@ -1190,7 +1190,7 @@ final class SessionStore: NSObject, ObservableObject, WCSessionDelegate, UNUserN
         let left = end.timeIntervalSinceNow
         for s in [3.0, 2.0, 1.0] where left > s + 1 {
             DispatchQueue.main.asyncAfter(deadline: .now() + left - s) { [weak self] in
-                guard let self = self, self.restEndsAt == end, self.restPausedAt == nil, self.restHaptics, !self.isDemo else { return }
+                guard let self = self, self.restEndsAt == end, self.restHaptics, !self.isDemo else { return }
                 Haptics.count()
             }
         }
