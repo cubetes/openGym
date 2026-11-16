@@ -487,17 +487,18 @@ struct KeypadView: View {
             VStack(spacing: 3) {
                 HStack(spacing: 4) {
                     display
-                    Button { if let v = pad.value, pad.fits(range) { save(v); dismiss() } } label: {
+                    Button { if pad.confirms(range) { if let v = pad.value { save(v) }; dismiss() } } label: {
                         Image(systemName: "checkmark")
                             .font(.system(size: 15, weight: .bold))
                             .foregroundStyle(dimmed ? accent : onAccent)
                             .frame(width: 40, height: 30)
                             .background(Capsule().fill(dimmed ? Color.clear : accent))
                             .overlay(Capsule().stroke(accent, lineWidth: dimmed ? 1.5 : 0))
+                            .contentShape(Capsule())
                     }
                     .buttonStyle(.plain)
-                    .disabled(!pad.fits(range))
-                    .opacity(pad.fits(range) ? 1 : 0.35)
+                    .disabled(!pad.confirms(range))
+                    .opacity(pad.confirms(range) ? 1 : 0.35)
                     .accessibilityLabel(Text("Save"))
                 }
                 .frame(height: 31)
