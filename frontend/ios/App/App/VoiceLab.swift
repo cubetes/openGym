@@ -192,7 +192,7 @@ final class VoiceLabRunner: ObservableObject {
     }
 
     func runNeuralEngine() async {
-        await batteryRun(["loadCoreML", "HeartCoreML", "loadANE", "HeartANE"], name: "Neural Engine tests")
+        await batteryRun(["loadCoreML", "loadANE", "HeartANE"], name: "Neural Engine tests")
     }
 
     /// Each id once (a load) or three times, one after another, with the battery and heat line at the end.
@@ -237,6 +237,10 @@ final class VoiceLabRunner: ObservableObject {
         status = "Running: \(name)"
         if (id == "speakBest" || id == "write") && best == nil {
             rows.append(VoiceLabRow(name: name, note: "skipped: no Enhanced or Premium English voice installed")); return
+        }
+        if id == "loadCoreML" || id == "HeartCoreML" {
+            // onnxruntime's Core ML provider throws a C++ exception on the int8 Kokoro model (crash 2026-11-27); Swift cannot catch it.
+            rows.append(VoiceLabRow(name: name, note: "skipped: onnxruntime Core ML provider throws on the int8 Kokoro model (crash 2026-11-27)")); return
         }
         var released = ""
         if let k = kind(id) {
