@@ -20,6 +20,7 @@ import { sampleCue } from '../lib/spoken-cues.js'
 import { MOMENTS, MOMENT_COPY, STYLE_COPY, STYLE_IDS, CUE_LEVELS, LEVEL_COPY, cueStyleOf, cueLevelOf, linesFor, ownLines, setOwnLines, startOwnFrom, hasOwnLines, sampleLine, LINES_MAX, LINE_MAX } from '../lib/voice-styles.js'
 import { voiceClipsOf, addVoiceClip, removeVoiceClip, CLIPS_PER_MOMENT, CLIP_SEC } from '../lib/voice-clips.js'
 import { MOBILE } from '../lib/mobile.js'
+import { registerPlugin } from '@capacitor/core'
 import { mediaStore } from '../lib/media-store.js'
 import { fmtClip } from '../lib/media-refs.js'
 import { unlock, chime } from '../lib/sound.js'
@@ -275,5 +276,7 @@ export default function VoiceSettings() {
     <Section title={t('Moments')} footer={<>{t('Tap a moment to record your own voice for it or pick an audio file, up to {0} seconds.', CLIP_SEC)} {t('Your next set is still said first when a rest starts. The count of a hold stays a count.')}</>}>
       {MOMENTS.map(m => <Row key={m} icon="bell" iconTint="var(--orange)" title={t(MOMENT_COPY[m])} subtitle={momentSummary(S, m)} accessory="chevron" onClick={() => momentSheet(m)} />)}
     </Section>
+    {/* Test build only (branch test/voice-lab): English on purpose, never shipped. */}
+    {ios && <Section><Row icon="speaker" iconTint="var(--orange)" title="Voice lab (test build)" accessory="chevron" onClick={() => { registerPlugin('VoiceLab').open().catch(() => {}) }} /></Section>}
   </>
 }
