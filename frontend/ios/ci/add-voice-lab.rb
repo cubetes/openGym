@@ -1,6 +1,6 @@
 # Voice lab (throwaway test build, never shipped): links sherpa-onnx and onnxruntime (static
-# xcframeworks, kept untracked in ios/App/VoiceLab/vendor, with sherpa's SherpaOnnx.swift wrapper)
-# into the App target and compiles App/VoiceLab.swift plus CueAudioCore/VoiceLabMath.swift.
+# xcframeworks, kept untracked in ios/App/VoiceLab/vendor, with sherpa's SherpaOnnx.swift wrapper, its
+# `#if SWIFT_PACKAGE` around `import SherpaOnnxC` removed) into the App target and compiles App/VoiceLab.swift plus CueAudioCore/VoiceLabMath.swift.
 # Run it after add-watch-app.rb; running it again changes nothing.
 #
 #   ruby frontend/ios/ci/add-voice-lab.rb
