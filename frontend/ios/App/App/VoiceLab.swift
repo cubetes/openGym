@@ -132,6 +132,8 @@ final class VoiceLabRunner: ObservableObject {
     private var tts: SherpaOnnxOfflineTtsWrapper?
     private let synth = AVSpeechSynthesizer()
     private let watcher = SpeakWatcher()
+    // Its own synthesizer, no delegate: a write on `synth` reached the speak watcher and resumed a spent continuation.
+    private let writer = AVSpeechSynthesizer()
 
     /// The best installed English voice, only if it is Enhanced or Premium.
     let best: AVSpeechSynthesisVoice? = {
@@ -240,7 +242,8 @@ final class VoiceLabRunner: ObservableObject {
             var startedAt = 0.0
             await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in
                 watcher.started = { startedAt = now() }
-                watcher.finished = { c.resume() }
+                // Clears itself: didFinish and didCancel may both fire, and a continuation resumes once.
+                watcher.finished = { [weak watcher] in watcher?.started = nil; watcher?.finished = nil; c.resume() }
                 synth.speak(u)
             }
             let end = now()
@@ -265,7 +268,7 @@ final class VoiceLabRunner: ObservableObject {
             var file: AVAudioFile?
             var rate = 22050.0
             let t0 = now(), c0 = cpuSeconds()
-            synth.write(u) { buffer in
+            writer.write(u) { buffer in
                 guard let pcm = buffer as? AVAudioPCMBuffer else { return }
                 lock.lock(); defer { lock.unlock() }
                 if pcm.frameLength == 0 { if done == 0 { done = now() }; return }
