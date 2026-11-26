@@ -140,7 +140,7 @@ final class VoiceLabRunner: ObservableObject {
         let en = AVSpeechSynthesisVoice.speechVoices().filter { $0.language.hasPrefix("en") && $0.quality.rawValue >= AVSpeechSynthesisVoiceQuality.enhanced.rawValue }
         return en.max { ($0.quality.rawValue, $0.language == "en-US" ? 1 : 0) < ($1.quality.rawValue, $1.language == "en-US" ? 1 : 0) }
     }()
-    var bestName: String { best.map { "\($0.name) (\($0.quality == .premium ? "Premium" : "Enhanced"), \($0.language))" } ?? "none installed" }
+    var bestName: String { best.map { "\($0.name) (\($0.quality.rawValue >= 3 ? "Premium" : "Enhanced"), \($0.language))" } ?? "none installed" }
 
     static var modelDir: URL { FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("kokoro") }
     var modelPresent: Bool { FileManager.default.fileExists(atPath: Self.modelDir.appendingPathComponent("model.int8.onnx").path) }
