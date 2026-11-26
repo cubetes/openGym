@@ -1,5 +1,6 @@
 import AVFoundation
 import Capacitor
+import CoreML
 import Foundation
 import SwiftUI
 import SherpaOnnxC
@@ -9,6 +10,8 @@ import UIKit
 // measures what each one costs the phone (wait before sound, make time, CPU, memory, heat).
 // Never shipped. The Kokoro model is not in the app: copy it to Documents/kokoro with devicectl
 // (model.int8.onnx, voices.bin, tokens.txt, lexicon-us-en.txt, lexicon-zh.txt).
+// Round 2 adds two Neural Engine methods: the same sherpa model with provider "coreml", and soniqo's
+// speech-swift KokoroTTS (Core ML, Documents/kokoro-coreml, vendored in VoiceLab/vendor/KokoroCoreML).
 //
 // Not counted here: Apple's voices run partly in a system process, and Neural Engine or GPU time
 // is not CPU time, so those costs are only partly visible in getrusage and phys_footprint.
@@ -130,6 +133,8 @@ final class VoiceLabRunner: ObservableObject {
 
     private var stopRequested = false
     private var tts: SherpaOnnxOfflineTtsWrapper?
+    private var ane: KokoroTTSModel?
+    private var loadedKind: String?  // "cpu", "coreml" or "ane": only one Kokoro engine is held at a time
     private let synth = AVSpeechSynthesizer()
     private let watcher = SpeakWatcher()
     // Its own synthesizer, no delegate: a write on `synth` reached the speak watcher and resumed a spent continuation.
@@ -143,7 +148,19 @@ final class VoiceLabRunner: ObservableObject {
     var bestName: String { best.map { "\($0.name) (\($0.quality.rawValue >= 3 ? "Premium" : "Enhanced"), \($0.language))" } ?? "none installed" }
 
     static var modelDir: URL { FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("kokoro") }
+    static var aneDir: URL { FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("kokoro-coreml") }
     var modelPresent: Bool { FileManager.default.fileExists(atPath: Self.modelDir.appendingPathComponent("model.int8.onnx").path) }
+    var anePresent: Bool { FileManager.default.fileExists(atPath: Self.aneDir.appendingPathComponent("kokoro_5s.mlmodelc").path) }
+
+    /// Which engine a Kokoro row id belongs to.
+    private func kind(_ id: String) -> String? {
+        switch id {
+        case "load", "Heart", "Michael", "Emma", "Dora": return "cpu"
+        case "loadCoreML", "HeartCoreML": return "coreml"
+        case "loadANE", "HeartANE": return "ane"
+        default: return nil
+        }
+    }
 
     init() {
         synth.delegate = watcher
@@ -171,14 +188,24 @@ final class VoiceLabRunner: ObservableObject {
     }
 
     func runAll() async {
+        await batteryRun(["speak", "speakBest", "write", "load", "Heart", "Michael", "Emma", "Dora"], name: "Run all")
+    }
+
+    func runNeuralEngine() async {
+        await batteryRun(["loadCoreML", "HeartCoreML", "loadANE", "HeartANE"], name: "Neural Engine tests")
+    }
+
+    /// Each id once (a load) or three times, one after another, with the battery and heat line at the end.
+    private func batteryRun(_ ids: [String], name: String) async {
         guard !busy else { return }
         busy = true; stopRequested = false
         rows = []
         let b0 = battery(), t0 = thermalName(), start = Date()
-        for id in ["speak", "speakBest", "write", "load", "Heart", "Michael", "Emma", "Dora"] {
-            for n in 1...(id == "load" ? 1 : 3) where !stopRequested { await run(id, n: id == "load" ? nil : n) }
+        for id in ids {
+            let once = id.hasPrefix("load")
+            for n in 1...(once ? 1 : 3) where !stopRequested { await run(id, n: once ? nil : n) }
         }
-        batteryNote = "Run all: battery \(b0) -> \(battery()), thermal \(t0) -> \(thermalName()), \(Int(Date().timeIntervalSince(start))) s"
+        batteryNote = "\(name): battery \(b0) -> \(battery()), thermal \(t0) -> \(thermalName()), \(Int(Date().timeIntervalSince(start))) s"
         busy = false; status = stopRequested ? "Stopped" : "Done"
     }
 
@@ -186,6 +213,7 @@ final class VoiceLabRunner: ObservableObject {
         VoiceLabMath.text(rows: rows, header: [
             "openGym voice lab", device, "Apple best voice: \(bestName)",
             "Kokoro: kokoro-int8-multi-lang-v1_0 via sherpa-onnx 2.0.3, 2 threads, non-streaming; Spanish uses hand-written IPA",
+            "Engines: Kokoro = sherpa-onnx, onnxruntime CPU provider, 2 threads | Kokoro CoreML = same sherpa model, provider coreml, 2 threads | Kokoro ANE = speech-swift KokoroTTS (Core ML, kokoro_5s, MLComputeUnits.cpuAndNeuralEngine); the two new loads include one warm-up synthesis",
             batteryNote,
         ].filter { !$0.isEmpty })
     }
@@ -199,6 +227,10 @@ final class VoiceLabRunner: ObservableObject {
         case "speakBest": label = "Apple best, speak"
         case "write": label = "Apple best, write+play"
         case "load": label = "Kokoro load (cold)"
+        case "loadCoreML": label = "Kokoro CoreML load"
+        case "loadANE": label = "Kokoro ANE load"
+        case "HeartCoreML": label = "Kokoro CoreML Heart"
+        case "HeartANE": label = "Kokoro ANE Heart"
         default: label = "Kokoro \(id)"
         }
         let name = n.map { "\(label) #\($0)" } ?? label
@@ -206,23 +238,31 @@ final class VoiceLabRunner: ObservableObject {
         if (id == "speakBest" || id == "write") && best == nil {
             rows.append(VoiceLabRow(name: name, note: "skipped: no Enhanced or Premium English voice installed")); return
         }
-        if id != "speak" && id != "speakBest" && id != "write" {
-            guard modelPresent else { rows.append(VoiceLabRow(name: name, note: "skipped: Model not on this phone")); return }
-            if id != "load" && tts == nil { await run("load", n: nil) }
+        var released = ""
+        if let k = kind(id) {
+            guard k == "ane" ? anePresent : modelPresent else { rows.append(VoiceLabRow(name: name, note: "skipped: Model not on this phone")); return }
+            if !id.hasPrefix("load") && loadedKind != k { await run(k == "cpu" ? "load" : k == "coreml" ? "loadCoreML" : "loadANE", n: nil) }
+            if id.hasPrefix("load") {
+                if loadedKind == k { rows.append(VoiceLabRow(name: name, note: "already loaded this launch")); return }
+                released = await release()
+            }
         }
-        if id == "load" && tts != nil { rows.append(VoiceLabRow(name: name, note: "already loaded this launch")); return }
 
         let base = footprintMB(), before = thermalName()
         let sampler = PeakSampler(), cpu0 = cpuSeconds(), wall0 = now()
         sampler.start()
-        let t: Totals
+        var t: Totals
         switch id {
         case "speak": t = await speakLines(voice: AVSpeechSynthesisVoice(language: "en-US"))
         case "speakBest": t = await speakLines(voice: best)
         case "write": t = await writeLines(voice: best!)
-        case "load": t = await loadKokoro()
+        case "load": t = await loadKokoro(coreML: false)
+        case "loadCoreML": t = await loadKokoro(coreML: true)
+        case "loadANE": t = await loadANE()
+        case "HeartANE": t = await aneLines()
         default: t = await kokoroLines(id)
         }
+        t.note = released + t.note
         let wall = now() - wall0, cpu = cpuSeconds() - cpu0, peak = sampler.stop()
         let after = thermalName()
         try? await Task.sleep(nanoseconds: 5_000_000_000)  // retained memory, 5 s later
@@ -302,23 +342,75 @@ final class VoiceLabRunner: ObservableObject {
 
     // MARK: Kokoro
 
-    private func loadKokoro() async -> Totals {
+    /// Drops any loaded Kokoro engine and waits ~1 s so the next memory rows are not stacked on it.
+    private func release() async -> String {
+        guard let was = loadedKind else { return "" }
+        tts = nil; ane = nil; loadedKind = nil; kokoroLoaded = false
+        try? await Task.sleep(nanoseconds: 1_000_000_000)
+        return "released the \(was) engine first; "
+    }
+
+    private func loadKokoro(coreML: Bool) async -> Totals {
         let dir = Self.modelDir.path
         let c0 = cpuSeconds(), t0 = now()
         let made: SherpaOnnxOfflineTtsWrapper = await Task.detached {
             let kokoro = sherpaOnnxOfflineTtsKokoroModelConfig(
                 model: "\(dir)/model.int8.onnx", voices: "\(dir)/voices.bin", tokens: "\(dir)/tokens.txt",
                 lexicon: "\(dir)/lexicon-us-en.txt,\(dir)/lexicon-zh.txt")
-            var cfg = sherpaOnnxOfflineTtsConfig(model: sherpaOnnxOfflineTtsModelConfig(kokoro: kokoro, numThreads: 2, debug: 0))
-            return SherpaOnnxOfflineTtsWrapper(config: &cfg)
+            var cfg = sherpaOnnxOfflineTtsConfig(model: sherpaOnnxOfflineTtsModelConfig(kokoro: kokoro, numThreads: 2, debug: 0, provider: coreML ? "coreml" : "cpu"))
+            let w = SherpaOnnxOfflineTtsWrapper(config: &cfg)
+            if coreML { _ = w.generate(text: "Hello.", sid: 3, speed: 1.0) }  // Core ML compiles on first use; count it in the load
+            return w
         }.value
         tts = made
+        loadedKind = coreML ? "coreml" : "cpu"
         kokoroLoaded = true
-        return Totals(wait: now() - t0, make: now() - t0, cpuMake: cpuSeconds() - c0, note: "one-off per launch; \(made.sampleRate) Hz, \(made.numSpeakers) speakers")
+        return Totals(wait: now() - t0, make: now() - t0, cpuMake: cpuSeconds() - c0,
+                      note: "one-off per launch; \(made.sampleRate) Hz, \(made.numSpeakers) speakers" + (coreML ? "; includes one warm-up line" : ""))
+    }
+
+    private func loadANE() async -> Totals {
+        let dir = Self.aneDir
+        let c0 = cpuSeconds(), t0 = now()
+        do {
+            ane = try await Task.detached { try await KokoroTTSModel.fromPretrained(cacheDir: dir, computeUnits: .cpuAndNeuralEngine, warmUp: true) }.value
+        } catch {
+            return Totals(wait: now() - t0, make: now() - t0, cpuMake: cpuSeconds() - c0, note: "load failed: \(error)")
+        }
+        loadedKind = "ane"
+        kokoroLoaded = true
+        return Totals(wait: now() - t0, make: now() - t0, cpuMake: cpuSeconds() - c0, note: "one-off per launch; Core ML, cpuAndNeuralEngine; includes one warm-up line")
+    }
+
+    private func aneLines() async -> Totals {
+        guard let model = ane else { return Totals(note: "Kokoro ANE not loaded") }
+        var t = Totals(make: 0, cpuMake: 0)
+        for line in enLines {
+            let c0 = cpuSeconds(), t0 = now()
+            let (samples, firstAt): ([Float], Double) = await Task.detached {
+                var all: [Float] = [], first = 0.0
+                do {
+                    try model.synthesizeChunks(text: line, voice: "af_heart", language: "en", speed: 1.0) { chunk, _ in
+                        if first == 0 && !chunk.isEmpty { first = CFAbsoluteTimeGetCurrent() }
+                        all.append(contentsOf: chunk)
+                    }
+                } catch { return ([], 0) }
+                return (all, first)
+            }.value
+            let make = now() - t0
+            t.make = (t.make ?? 0) + make
+            t.cpuMake = (t.cpuMake ?? 0) + (cpuSeconds() - c0)
+            t.wait += firstAt == 0 ? make : firstAt - t0
+            if samples.isEmpty { t.note = "no audio made"; continue }
+            t.audio += Double(samples.count) / Double(KokoroTTSModel.outputSampleRate)
+            await play(samples, rate: KokoroTTSModel.outputSampleRate)
+        }
+        if t.note.isEmpty { t.note = "wait = first chunk; played after all made" }
+        return t
     }
 
     private func kokoroLines(_ voice: String) async -> Totals {
-        guard let tts = tts, let sid = kokoroSid[voice] else { return Totals(note: "Kokoro not loaded") }
+        guard loadedKind != "ane", let tts = tts, let sid = kokoroSid[voice == "HeartCoreML" ? "Heart" : voice] else { return Totals(note: "Kokoro not loaded") }
         var t = Totals(make: 0, cpuMake: 0)
         let spanish = voice == "Dora"
         for i in 0..<(spanish ? esLines.count : enLines.count) {
@@ -381,6 +473,7 @@ struct VoiceLabView: View {
                 Section(footer: Text("Apple's voices run partly in a system process, so their CPU and memory are only partly counted here.")) {
                     Text("Apple best voice: \(lab.bestName)")
                     Text(lab.modelPresent ? "Kokoro model: on this phone" + (lab.kokoroLoaded ? ", loaded" : "") : "Model not on this phone")
+                    Text(lab.anePresent ? "Kokoro Core ML model: on this phone" : "Core ML model not on this phone")
                     Text(lab.status).foregroundColor(.secondary)
                 }
                 Section(header: Text("Methods")) {
@@ -392,7 +485,12 @@ struct VoiceLabView: View {
                     row("Kokoro Michael", "Michael")
                     row("Kokoro Emma", "Emma")
                     row("Kokoro Dora (Spanish)", "Dora")
+                    row("Kokoro CoreML load (sherpa, cold)", "loadCoreML")
+                    row("Kokoro CoreML Heart (sherpa)", "HeartCoreML")
+                    row("Kokoro ANE load (speech-swift, cold)", "loadANE")
+                    row("Kokoro ANE Heart (speech-swift)", "HeartANE")
                     Button("Run all (3 times each)") { Task { await lab.runAll() } }.disabled(lab.busy)
+                    Button("Run Neural Engine tests only") { Task { await lab.runNeuralEngine() } }.disabled(lab.busy)
                     if lab.busy { Button("Stop after this run") { lab.stop() } }
                 }
                 Section(header: Text("Results")) {
