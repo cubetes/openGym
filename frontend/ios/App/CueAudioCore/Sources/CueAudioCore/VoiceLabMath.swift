@@ -31,6 +31,13 @@ public enum VoiceLabMath {
     /// CPU time over wall time, in percent (more than 100 when several cores work); nil for no wall time.
     public static func cpuPercent(cpu: Double, wall: Double) -> Double? { wall > 0 ? cpu / wall * 100 : nil }
 
+    /// The model's reported length when it is in 1...capacity, else the whole window (never cut speech on a bad value).
+    public static func usableLength(reported: Int, capacity: Int) -> Int { (1...max(capacity, 1)).contains(reported) ? reported : capacity }
+
+    /// Silence between two joined chunks.
+    public static let gapMs = 80
+    public static func gapSamples(rate: Int) -> Int { rate * gapMs / 1000 }
+
     private static func f(_ v: Double?, _ d: Int = 2) -> String { v.map { String(format: "%.\(d)f", $0) } ?? "-" }
 
     /// The table "Copy results" puts on the clipboard.

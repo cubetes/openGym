@@ -7,6 +7,14 @@ final class VoiceLabMathTests: XCTestCase {
         XCTAssertNil(VoiceLabMath.realTimeFactor(make: 2, audio: 0))
     }
 
+    func testUsableLengthTrustsOnlyInRange() {
+        XCTAssertEqual(VoiceLabMath.usableLength(reported: 50_000, capacity: 120_000), 50_000)
+        XCTAssertEqual(VoiceLabMath.usableLength(reported: 0, capacity: 120_000), 120_000)
+        XCTAssertEqual(VoiceLabMath.usableLength(reported: -5, capacity: 120_000), 120_000)
+        XCTAssertEqual(VoiceLabMath.usableLength(reported: 130_000, capacity: 120_000), 120_000)
+        XCTAssertEqual(VoiceLabMath.gapSamples(rate: 24000), 1920)
+    }
+
     func testCpuPercentCanPass100() {
         XCTAssertEqual(VoiceLabMath.cpuPercent(cpu: 3, wall: 2), 150)
         XCTAssertNil(VoiceLabMath.cpuPercent(cpu: 3, wall: 0))
