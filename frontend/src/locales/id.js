@@ -6121,4 +6121,6 @@ export default {
   "10 s": "10 dtk",
   "Over": "Selesai",
   "Play: {0}, {1}": "Putar: {0}, {1}",
+  "Routine note": "Catatan rutinitas",
+  "How to run this routine. Shown at the top of the workout.": "Cara menjalankan rutinitas ini. Ditampilkan di bagian atas latihan.",
 };

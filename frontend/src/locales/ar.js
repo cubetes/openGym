@@ -6211,4 +6211,6 @@ export default {
   "10 s": "10 ث",
   "Over": "انتهت",
   "Play: {0}, {1}": "تشغيل: {0}، {1}",
+  "Routine note": "ملاحظة الروتين",
+  "How to run this routine. Shown at the top of the workout.": "كيف تنفّذ هذا الروتين. تظهر في أعلى التمرين.",
 }

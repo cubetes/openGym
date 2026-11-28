@@ -6203,4 +6203,6 @@ export default {
   "10 s": "10 s",
   "Over": "Slut",
   "Play: {0}, {1}": "Spela upp: {0}, {1}",
+  "Routine note": "Anteckning för rutinen",
+  "How to run this routine. Shown at the top of the workout.": "Hur du kör den här rutinen. Visas högst upp i passet.",
 }

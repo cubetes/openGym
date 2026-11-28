@@ -6159,4 +6159,6 @@ export default {
   "10 s": "10 mp",
   "Over": "Vége",
   "Play: {0}, {1}": "Lejátszás: {0}, {1}",
+  "Routine note": "Rutin jegyzete",
+  "How to run this routine. Shown at the top of the workout.": "Hogyan csináld ezt a rutint. Az edzés tetején jelenik meg.",
 }

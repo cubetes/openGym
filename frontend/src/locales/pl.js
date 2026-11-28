@@ -6156,4 +6156,6 @@ export default {
   "10 s": "10 s",
   "Over": "Koniec",
   "Play: {0}, {1}": "Odtwórz: {0}, {1}",
+  "Routine note": "Notatka do planu treningowego",
+  "How to run this routine. Shown at the top of the workout.": "Jak przeprowadzić ten plan treningowy. Pokazuje się na górze treningu.",
 }

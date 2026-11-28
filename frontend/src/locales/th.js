@@ -6167,4 +6167,6 @@ export default {
   "10 s": "10 วิ",
   "Over": "จบ",
   "Play: {0}, {1}": "เล่น: {0}, {1}",
+  "Routine note": "บันทึกของรูทีน",
+  "How to run this routine. Shown at the top of the workout.": "วิธีทำรูทีนนี้ แสดงไว้ด้านบนของการออกกำลังกาย",
 }

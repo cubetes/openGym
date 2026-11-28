@@ -6156,4 +6156,6 @@ export default {
   "10 s": "10 s",
   "Over": "Fin",
   "Play: {0}, {1}": "Écouter : {0}, {1}",
+  "Routine note": "Note de la routine",
+  "How to run this routine. Shown at the top of the workout.": "Comment mener cette routine. Affichée en haut de la séance.",
 }

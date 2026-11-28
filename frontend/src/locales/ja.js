@@ -6088,4 +6088,6 @@ export default {
   "10 s": "10秒",
   "Over": "終了",
   "Play: {0}, {1}": "再生：{0}、{1}",
+  "Routine note": "ルーティンのメモ",
+  "How to run this routine. Shown at the top of the workout.": "このルーティンの進め方。ワークアウトの一番上に表示されます。",
 }

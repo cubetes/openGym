@@ -6176,4 +6176,6 @@ export default {
   "10 s": "10 s",
   "Over": "Vorbei",
   "Play: {0}, {1}": "Abspielen: {0}, {1}",
+  "Routine note": "Notiz zur Routine",
+  "How to run this routine. Shown at the top of the workout.": "Wie du diese Routine durchziehst. Steht oben im Training.",
 }

@@ -6166,4 +6166,6 @@ export default {
   "10 s": "10 s",
   "Over": "Fine",
   "Play: {0}, {1}": "Riproduci: {0}, {1}",
+  "Routine note": "Nota della scheda",
+  "How to run this routine. Shown at the top of the workout.": "Come svolgere questa scheda. Appare in cima all’allenamento.",
 }

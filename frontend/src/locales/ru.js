@@ -6160,4 +6160,6 @@ export default {
   "10 s": "10 с",
   "Over": "Конец",
   "Play: {0}, {1}": "Воспроизвести: {0}, {1}",
+  "Routine note": "Заметка к программе",
+  "How to run this routine. Shown at the top of the workout.": "Как выполнять эту программу. Показывается вверху тренировки.",
 }

@@ -6122,4 +6122,6 @@ export default {
   "10 s": "10 giây",
   "Over": "Hết",
   "Play: {0}, {1}": "Phát: {0}, {1}",
+  "Routine note": "Ghi chú của lịch tập",
+  "How to run this routine. Shown at the top of the workout.": "Cách thực hiện lịch tập này. Hiện ở đầu buổi tập.",
 };

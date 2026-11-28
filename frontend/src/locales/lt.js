@@ -6152,4 +6152,6 @@ export default {
   "10 s": "10 s",
   "Over": "Pabaiga",
   "Play: {0}, {1}": "Groti: {0}, {1}",
+  "Routine note": "Programos pastaba",
+  "How to run this routine. Shown at the top of the workout.": "Kaip atlikti šią programą. Rodoma treniruotės viršuje.",
 }

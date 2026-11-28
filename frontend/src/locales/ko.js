@@ -6156,4 +6156,6 @@ export default {
   "10 s": "10초",
   "Over": "끝",
   "Play: {0}, {1}": "재생: {0}, {1}",
+  "Routine note": "루틴 메모",
+  "How to run this routine. Shown at the top of the workout.": "이 루틴을 진행하는 방법. 운동 화면 맨 위에 표시됩니다.",
 }

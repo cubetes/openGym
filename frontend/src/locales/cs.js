@@ -6122,4 +6122,6 @@ export default {
   "10 s": "10 s",
   "Over": "Konec",
   "Play: {0}, {1}": "Přehrát: {0}, {1}",
+  "Routine note": "Poznámka k sestavě",
+  "How to run this routine. Shown at the top of the workout.": "Jak tuto sestavu cvičit. Zobrazí se nahoře v tréninku.",
 }

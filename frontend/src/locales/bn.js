@@ -6235,4 +6235,6 @@ export default {
   "10 s": "১০ সে",
   "Over": "শেষ",
   "Play: {0}, {1}": "চালান: {0}, {1}",
+  "Routine note": "রুটিনের নোট",
+  "How to run this routine. Shown at the top of the workout.": "এই রুটিন কীভাবে করবেন। ওয়ার্কআউটের শীর্ষে দেখানো হয়।",
 }

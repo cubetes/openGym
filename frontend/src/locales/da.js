@@ -6096,4 +6096,6 @@ export default {
   "10 s": "10 s",
   "Over": "Slut",
   "Play: {0}, {1}": "Afspil: {0}, {1}",
+  "Routine note": "Note til rutinen",
+  "How to run this routine. Shown at the top of the workout.": "Hvordan du kører denne rutine. Vises øverst i træningen.",
 }

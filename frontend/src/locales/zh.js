@@ -6156,4 +6156,6 @@ export default {
   "10 s": "10 秒",
   "Over": "结束",
   "Play: {0}, {1}": "播放：{0}，{1}",
+  "Routine note": "训练日备注",
+  "How to run this routine. Shown at the top of the workout.": "这个训练日该怎么练。显示在训练页面顶部。",
 }

@@ -6122,4 +6122,6 @@ export default {
   "10 s": "۱۰ ث",
   "Over": "پایان",
   "Play: {0}, {1}": "پخش: {0}، {1}",
+  "Routine note": "یادداشت روتین",
+  "How to run this routine. Shown at the top of the workout.": "چطور این روتین را اجرا کنید. بالای تمرین نشان داده می‌شود.",
 }

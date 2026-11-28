@@ -6156,4 +6156,6 @@ export default {
   "10 s": "10 sn",
   "Over": "Bitti",
   "Play: {0}, {1}": "Çal: {0}, {1}",
+  "Routine note": "Rutin notu",
+  "How to run this routine. Shown at the top of the workout.": "Bu rutin nasıl yapılır. Antrenmanın en üstünde görünür.",
 }

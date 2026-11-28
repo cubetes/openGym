@@ -6149,4 +6149,6 @@ export default {
   "10 s": "10 秒",
   "Over": "結束",
   "Play: {0}, {1}": "播放：{0}，{1}",
+  "Routine note": "課表備註",
+  "How to run this routine. Shown at the top of the workout.": "這份課表該怎麼練。顯示在訓練頁面頂部。",
 }

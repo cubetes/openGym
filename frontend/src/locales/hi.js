@@ -6156,4 +6156,6 @@ export default {
   "10 s": "10 से",
   "Over": "खत्म",
   "Play: {0}, {1}": "चलाएँ: {0}, {1}",
+  "Routine note": "रूटीन का नोट",
+  "How to run this routine. Shown at the top of the workout.": "यह रूटीन कैसे करना है। वर्कआउट के ऊपर दिखता है।",
 }
