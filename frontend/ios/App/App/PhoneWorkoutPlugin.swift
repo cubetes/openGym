@@ -86,6 +86,7 @@ public class PhoneWorkoutPlugin: CAPPlugin, CAPBridgedPlugin {
         DispatchQueue.main.async {
             let s = PhoneWorkoutSession.shared
             let ok = s.start(workoutId: wid, type: type)
+            LockedCueSpike.log("phone session start wid=\(wid) ok=\(ok)")
             var out: [String: Any] = ["ok": ok]
             if let w = s.workoutId { out["wid"] = w }
             if let start = s.startedAt { out["start"] = start.timeIntervalSince1970 * 1000 }
@@ -127,6 +128,8 @@ public class PhoneWorkoutPlugin: CAPPlugin, CAPBridgedPlugin {
     /// The page's "Still training?" grace (lib/forgotten-phone.js): a workout nobody finishes ends
     /// here, since the page sleeps with the phone locked. No `endBy`: no deadline.
     @objc func deadline(_ call: CAPPluginCall) {
+        // SPIKE: no self-saving deadline, so the phone's session never lands in Apple Health.
+        call.resolve(); return
         guard #available(iOS 26.0, *) else { call.resolve(); return }
         let wid = call.getString("wid")
         let endBy = call.getDouble("endBy").map { Date(timeIntervalSince1970: $0 / 1000) }
