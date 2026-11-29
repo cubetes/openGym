@@ -63,8 +63,9 @@ export function phoneSessionPlan({ supported = false, healthOn = false, S = null
   if (!healthOn) return off('health')
   const A = S && S.active
   if (!isLiveWorkout(A, { tourSandbox })) return off('none')
-  // SPIKE (test/locked-voice-spike, never ship): the phone session runs even when the watch has the workout.
-  const watchMay = false
+  if (watchClaimed) return off('watch')
+  const watchMay = !!(watch.linked && watch.enabled !== false && watch.health === 'on')
+  if (watchMay && watch.reachable) return off('watch')
   if (running) return { run: true, wait: 0, reason: 'run' }
   const start = Number(A.start)
   const age = Number.isFinite(start) && start > 0 ? now - start : Infinity
@@ -265,11 +266,12 @@ export async function startPhoneWorkout ({ useStore, useUI, apply, watch }) {
     latest = null
     tellLive()
     clearTimeout(settleTm)
-    const w = null // SPIKE: never save the phone's session to Apple Health (the watch saves the workout)
+    const w = save ? (getS()?.workouts || []).find(x => x && x.id === r.wid) : null
     if (w) await measure(r, w, Number(w.end) || Date.now())
     writeRests(null)
     rests = {}
-    const how = { save: false } // SPIKE: never 'discarded' either, its cleanup could remove the watch's saved workout
+    const how = w ? { save: true, ...(Number(w.end) > 0 ? { at: Number(w.end) } : {}), ...(w.name ? { title: String(w.name) } : {}) }
+      : save ? { save: false, discarded: true } : { save: false }
     try { await p.PW.end({ wid: r.wid, ...how }) } catch { /* the session ends with the app */ }
   }
 
