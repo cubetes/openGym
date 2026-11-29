@@ -24,12 +24,71 @@ export const LINES_MAX = 8
 export const LINE_MAX = 120
 
 export const STYLE_COPY = {
-  plain: ['Just the facts', 'The set, the time, nothing else.'],
+  plain: ['Just the facts', 'The set and how it went, nothing else.'],
   calm: ['Calm coach', 'Soft words, steady breathing.'],
   drill: ['Drill sergeant', 'Loud, strict, secretly proud of you.'],
   hype: ['Hype man', 'ALL CAPS ENERGY.'],
   deadpan: ['Deadpan', 'Dry as a rice cake.'],
   own: ['Your own lines', 'Written by you, said by your phone.'],
+}
+
+// How much the app says (S.cueLevel): only records and the end, one line after each set (the
+// default), or a line about every set and then the style's own.
+export const CUE_LEVELS = ['end', 'rest', 'every']
+export const LEVEL_COPY = {
+  end: ['Records and the end', 'A record, and a line when you finish.'],
+  rest: ['Once per rest', 'One line after each set.'],
+  every: ['After every set', 'A line about the set, then the style’s own.'],
+}
+
+// The lines that know the numbers, English source; callers pass them through t() with their
+// {0}/{1} (locales/*.js hold the translations, which check-source-strings cannot see from here).
+export const NEWS = {
+  intro: 'Last time, {0} for {1}.',
+  beatLast: '{0} more than last time.',
+  beatPlan: 'More than the plan.',
+  short: 'A bit short of the plan. Stay steady on the next one.',
+  hard: 'That one was hard. Take the full rest.',
+  last: 'Last set of {0}.',
+  record: 'That’s a new best on {0}.',
+  closer: 'Done in {0}.',
+}
+
+// The exercise briefing's lines without a count (the counted ones are tn() calls in spoken-cues.js).
+export const BRIEF = {
+  for: '{0} for {1}',
+  member: '{0}, {1}.',
+  superset: 'Now a superset: {0}.',
+  circuit: 'Now a circuit: {0}.',
+  rest: 'You have {0} to rest. Get everything ready.',
+}
+
+// The neutral lines for the facts (lib/voice-facts.js), the same in every style, English source.
+export const FACT_LINES = {
+  morning: 'Good morning. Let’s get to work.',
+  afternoon: 'Good afternoon. Let’s get to work.',
+  evening: 'Good evening. Let’s get to work.',
+  night: 'A late one. Let’s get to work.',
+  weekCount: 'Workout {0} this week.',
+  weekVsSamePoint: '{0} this week, {1} at this point last week.',
+  weekTotal: '{0} lifted this week, more than at this point last week.',
+  trend4w: 'Your estimated max on {0} is up {1} over 4 weeks.',
+  todayVsUsual: 'More work than your usual {0}.',
+  workouts: 'Workout number {0}.',
+  sets: '{0} sets, all time.',
+  tonnes: '{0} lifted, all time.',
+  weekDone: 'That’s your week done.',
+  weekMore: '{0} more to hit your week.',
+  recordOne: 'A new best on {0} today.',
+}
+
+// Only the closer follows the style. Style `own` says none of these lines.
+export const CLOSERS = {
+  plain: 'Good work.',
+  calm: 'Well done. Rest well.',
+  drill: 'Job done.',
+  hype: 'That’s how it’s done!',
+  deadpan: 'That will do.',
 }
 
 export const MOMENT_COPY = {
@@ -81,6 +140,12 @@ export const PACKS = {
 
 /** The style a profile speaks in. */
 export const cueStyleOf = S => (STYLE_IDS.includes(S?.cueStyle) ? S.cueStyle : 'plain')
+
+/** How much a profile has the app say. */
+export const cueLevelOf = S => (CUE_LEVELS.includes(S?.cueLevel) ? S.cueLevel : 'rest')
+
+/** Whether the profile has each exercise's note read aloud (off until switched on). */
+export const readNotesOn = S => S?.readNotes === true
 
 const cleanLine = l => String(l ?? '').replace(/\s+/g, ' ').trim().slice(0, LINE_MAX)
 

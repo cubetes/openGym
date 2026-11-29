@@ -1,10 +1,19 @@
 // Spoken cues (Settings → Timer alerts → Spoken cues, off by default): the timer says what it
 // knows, so the phone can stay in the pocket.
 //
+//   an exercise      briefed before its first set (at the start, or at the rest before it): "Bench Press. Last
+//                    time, 80 kilos for 8 reps. 2 warm-up sets, building up to 60 kilos. Then 3 sets of 8 reps
+//                    at 80 kilos." A superset or circuit is briefed once, before its first round.
 //   rest starts      the next set: "Set 3, 80 kilos, 8 reps" (with the exercise's name first when
 //                    the next set is another exercise's, as in a superset or after the last set)
 //   10 s to go       "10 seconds" (rests of 20 seconds or more)
 //   rest over        "Rest is over"
+//   workout starts   the first set, after a greeting and up to two facts from the week (not on
+//                    the level "Records and the end", never in style `own`); "Workout number 100."
+//                    is one of those facts
+//   a milestone      "1,000 work sets." right after a set's news, once, when a set crosses a rung
+//                    (not on the level "Records and the end"; the finish recap still says it)
+//   workout ends     "Done in 52 minutes.", up to three facts, the style's closer (every level)
 //   timed holds      "3", "2", "1", "Go!" through the count-in of a hold that starts by itself,
 //                    and "3", "2", "1" at the end of every hold
 //
@@ -20,16 +29,21 @@
 // waits for a clip to finish, and a clip for the lines before it (by an estimate of how long
 // they take to say, since a phone's voice only says when it took a line, not when it is done).
 import { isWarmupRow, isSideSet } from './workout-model.js'
-import { modeOf, supersetUnits } from './history.js'
+import { modeOf, supersetUnits, lastEntryFor, exNoteFor } from './history.js'
 import { fmtNum } from './format.js'
-import { t, tn, tnf, exerciseNameFor } from './i18n-core.js'
+import { t, tn, tnf, exerciseNameFor, dateLocale } from './i18n-core.js'
 import { EXIDX } from './exercises.js'
-import { viewEntry, exUnitOf } from './ex-unit.js'
+import { viewEntry, exUnitOf, shownWeight } from './ex-unit.js'
 import { speak, hush, voiceOpts, speechRateNum } from './speech.js'
 import { useCaption, caption } from './voice-caption.js'
 import { isNatural } from './natural-voice.js'
+import { weightWords, speechMs, factLine, startText, finishText, usedKinds, speakableNote } from './voice-lines.js'
+import { factsFor } from './voice-facts.js'
+import { rankFacts, noteSaid } from './voice-news.js'
 import { prepareNative } from './rest-alert.js'
-import { pickLine, linesFor } from './voice-styles.js'
+import { pickLine, linesFor, cueLevelOf, cueStyleOf, readNotesOn, NEWS, BRIEF } from './voice-styles.js'
+import { setOutcome } from './set-outcome.js'
+import { sessionHistory } from './backfill.js'
 import { pickClip, voiceClipsOf } from './voice-clips.js'
 import { MOBILE } from './mobile.js'
 
@@ -67,7 +81,27 @@ export function nextSetAfter(active, forIdx) {
   return null
 }
 
-const weightWords = (w, unit) => (unit === 'lb' ? tnf('{0} pound', '{0} pounds', w, fmtNum(w)) : tnf('{0} kilo', '{0} kilos', w, fmtNum(w)))
+// What a row says: its weight ('' for none) and its amount (reps, per side, seconds or minutes),
+// in the words of the set line, the briefing and everything else that speaks a set.
+function rowWords(row, entry, mode, unit) {
+  const w = mode !== 'cardio' && Number(row.w) > 0 ? weightWords(Number(row.w), unit) : ''
+  let amt = ''
+  if (mode === 'cardio') {
+    const min = Number(row.min) || 0
+    if (min > 0) amt = tnf('{0} minute', '{0} minutes', min, fmtNum(min))
+  } else if (mode === 'time') {
+    const sec = Number(row.sec ?? entry.target?.sec) || 0
+    if (sec > 0) amt = tn('{0} second', '{0} seconds', sec)
+  } else if (isSideSet(row)) {
+    const r = Number(row.sides.L.r) || 0
+    if (r > 0) amt = tn('{0} rep per side', '{0} reps per side', r)
+  } else {
+    const r = Number(row.r) || 0
+    if (r > 0) amt = tn('{0} rep', '{0} reps', r)
+  }
+  return { w, amt }
+}
+const modeOfEntry = entry => modeOf({ ...(entry.target || {}), id: entry.id })
 
 /**
  * What to say for set `i` of `entry` ("Set 3, 80 kilos, 8 reps"). `name` (the exercise's) goes
@@ -77,28 +111,8 @@ export function setCueText(S, entry, i, { name = null } = {}) {
   const view = viewEntry(S, entry) || entry
   const s = view?.sets?.[i]
   if (!s) return ''
-  const unit = exUnitOf(S, entry.id)
-  const mode = modeOf({ ...(entry.target || {}), id: entry.id })
-  const parts = [isWarmupRow(s) ? t('Warm-up') : t('Set {0}', setNumber(view.sets, i))]
-  const w = Number(s.w) || 0
-  if (mode === 'cardio') {
-    const min = Number(s.min) || 0
-    if (min > 0) parts.push(tnf('{0} minute', '{0} minutes', min, fmtNum(min)))
-  } else if (mode === 'time') {
-    if (w > 0) parts.push(weightWords(w, unit))
-    const sec = Number(s.sec ?? entry.target?.sec) || 0
-    if (sec > 0) parts.push(tn('{0} second', '{0} seconds', sec))
-  } else {
-    if (w > 0) parts.push(weightWords(w, unit))
-    if (isSideSet(s)) {
-      const r = Number(s.sides.L.r) || 0
-      if (r > 0) parts.push(tn('{0} rep per side', '{0} reps per side', r))
-    } else {
-      const r = Number(s.r) || 0
-      if (r > 0) parts.push(tn('{0} rep', '{0} reps', r))
-    }
-  }
-  const line = parts.join(', ')
+  const { w, amt } = rowWords(s, entry, modeOfEntry(entry), exUnitOf(S, entry.id))
+  const line = [isWarmupRow(s) ? t('Warm-up') : t('Set {0}', setNumber(view.sets, i)), w, amt].filter(Boolean).join(', ')
   return name ? `${name}. ${line}` : line
 }
 
@@ -134,8 +148,7 @@ const live = () => {
   return cuesOn(S) && !(typeof document !== 'undefined' && document.hidden) ? S : null
 }
 
-// About how long a line takes to say, in ms: enough for a clip not to start over it.
-export const speechMs = (text, rate = 1) => Math.round((350 + String(text || '').length * 65) / (rate > 0 ? rate : 1))
+export { speechMs }
 const GAP = 150
 // The voice is heard whatever the end-of-rest sound and the ring/silent switch say (TestFlight
 // 11-08: "the voice can only be heard if I have the notification sound activated"). Spoken cues
@@ -188,7 +201,7 @@ let clipPlayer = async clip => {
 }
 /** Test seam: how a clip is played. */
 export function _setClipPlayer(fn) { clipPlayer = fn }
-export function _resetCueQueue() { freeAt = 0; clipUntil = 0 }
+export function _resetCueQueue() { freeAt = 0; clipUntil = 0; recordFor = newsFor = null }
 
 // A clip after whatever was said before it; `fallback`, the moment's line, if it cannot play.
 function playClip(S, clip, fallback) {
@@ -217,33 +230,219 @@ function moment(S, name) {
 }
 const hasSomething = (S, name) => voiceClipsOf(S, name).length > 0 || linesFor(S, name).length > 0
 
+const nameOf = entry => { const ex = EXIDX[entry?.id]; return (ex ? exerciseNameFor(ex) : (entry?.n || '')) || '' }
+const repsWords = (r, side) => (side ? tn('{0} rep per side', '{0} reps per side', r) : tn('{0} rep', '{0} reps', r))
+
+// The set a record trophy was just shown for (cheerRecord runs before the rest starts), so that
+// set's rest says no outcome line: the record was its news. Cleared by the next rest, and by a
+// new or finished workout, so a record with no rest after it (the last set, rest off) cannot
+// leak onto a set of the same position later.
+let recordFor = null
+// The set whose news was said, so a rest restarted for it (+15 s, the wheel, a watch) does not
+// say it again. The tick time tells a set ticked again from the same one.
+let newsFor = null
+const setKey = (S, idx, i) => `${idx}:${i}:${S.active.entries[idx]?.sets?.[i]?.at ?? ''}`
+
+// What the voice said at the last workouts' start and finish, so the news changes (voice-news.js).
+// Kept in the browser's storage, never in S: it is per device and not worth syncing.
+const SAID_KEY = 'og_voice_said'
+let saidGet = () => localStorage.getItem(SAID_KEY)
+let saidSet = v => localStorage.setItem(SAID_KEY, v)
+/** Tests hand over a store; `get` returns the stored JSON text, `set` takes it. */
+export function _setSaidStore(get, set) { saidGet = get; saidSet = set }
+function readSaid() {
+  try { const v = JSON.parse(saidGet()); return Array.isArray(v) ? v.filter(x => x && typeof x.kind === 'string' && Number.isFinite(x.at)) : [] } catch { return [] }
+}
+function writeSaid(list) { try { saidSet(JSON.stringify(list)) } catch { /* storage full or blocked: say it again next time */ } }
+// The exercises whose note was read this workout (by entry index).
+// lean: keyed by entry index, so an exercise added or reordered mid-workout can shift it; key by entry id if that shows up.
+const notesRead = new Set()
+// Entries whose briefing already said the last time, so the rest after their warm-ups does not say it again.
+const briefed = new Set()
+// An exercise's note, said once on its first set: the slot's note, else the exercise's own. The
+// lifter's own words, so no level or style silences it.
+function noteLine(S, idx) {
+  const entry = S.active.entries[idx]
+  if (!readNotesOn(S) || !entry || notesRead.has(idx) || started(entry)) return ''
+  notesRead.add(idx)
+  return speakableNote(entry.target?.note || exNoteFor(S, entry.id) || '')
+}
+// The milestones said mid-workout ({ what, n }), so the recap does not say them again.
+let milestonesSaid = []
+
+// What beat last time, in words: "1 rep", "2.5 kilos" (the unit the exercise is shown in).
+function beatLine(S, entry, beat) {
+  if (beat.kind === 'plan') return t(NEWS.beatPlan)
+  const words = beat.kind === 'reps' ? repsWords(beat.n, beat.side)
+    : beat.kind === 'sec' ? tn('{0} second', '{0} seconds', beat.n)
+    : weightWords(beat.n, exUnitOf(S, entry.id))
+  return t(NEWS.beatLast, words)
+}
+
+/** What is worth saying about the set just done and the one coming: the first that applies, or ''. */
+function newsLine(S, forIdx, forSet, next, outcomeOnly) {
+  if (cueStyleOf(S) === 'own') return ''
+  const done = S.active.entries[forIdx]
+  const o = Number.isInteger(forSet) ? setOutcome(S, done, forSet) : null
+  if (o?.outcome === 'short') return t(NEWS.short)
+  if (o?.outcome === 'hard') return t(NEWS.hard)
+  if (o?.outcome === 'beat') return beatLine(S, done, o.beat)
+  if (outcomeOnly) return ''
+  if (isLastSet(S.active, next)) { const name = nameOf(S.active.entries[next.idx]); return name ? t(NEWS.last, name) : '' }
+  return introLine(S, next)
+}
+
+// "Last time, 80 kilos for 8 reps." for the first set of an exercise that has a last time, in the
+// unit the exercise is shown in and per side for a per-side set.
+function introLine(S, next) {
+  if (briefed.has(next.idx)) return ''
+  const entry = S.active.entries[next.idx]
+  const row = entry.sets[next.i]
+  if (!row || isWarmupRow(row) || entry.sets.slice(0, next.i).some(x => !isWarmupRow(x))) return ''
+  return lastTimeLine(S, entry)
+}
+function lastTimeLine(S, entry) {
+  const prev = lastEntryFor(sessionHistory(S), entry.id, entry.rid)?.sets?.[0]
+  if (!prev || modeOf({ ...(entry.target || {}), id: entry.id }) !== 'reps') return ''
+  const side = isSideSet(prev)
+  const reps = side ? Math.min(Number(prev.sides.L.r) || 0, Number(prev.sides.R.r) || 0) : Number(prev.r) || 0
+  const w = shownWeight(S, entry.id, Number(prev.w) || 0)
+  if (!(w > 0) || !(reps > 0)) return ''
+  return t(NEWS.intro, weightWords(w, exUnitOf(S, entry.id)), repsWords(reps, side))
+}
+
+// "Bench Press. Last time, 80 kilos for 8 reps. 2 warm-up sets, building up to 60 kilos. Then 3 sets
+// of 8 reps at 80 kilos." The weight and the amount of a work set, joined the ways the lines below say.
+const forWords = ({ w, amt }) => (w && amt ? t(BRIEF.for, w, amt) : amt || w)
+// A row already done (ticked out of order): the exercise is under way, no briefing.
+const started = e => (e.sets || []).some(x => !notDone(x))
+const restWords = sec => (sec >= 60 && sec % 60 === 0 ? tn('{0} minute', '{0} minutes', sec / 60) : tn('{0} second', '{0} seconds', sec))
+
+/**
+ * What the voice says before an exercise (or a superset or circuit): its name, last time, the
+ * warm-ups, the work sets, and the rest it has. '' when `next` is not the first set of its
+ * exercise (or of a group that has not begun), so the set line is said instead.
+ */
+export function briefingText(S, next, { restSec = 0 } = {}) {
+  const entries = S?.active?.entries || []
+  const entry = entries[next?.idx]
+  if (!entry) return ''
+  const unit = supersetUnits(entries).find(u => u.includes(next.idx)) || [next.idx]
+  const workRow = e => { const v = viewEntry(S, e) || e; return v.sets.find(x => !isWarmupRow(x)) || v.sets[0] }
+  const restLine = restSec > 0 ? t(BRIEF.rest, restWords(restSec)) : ''
+  if (unit.length > 1) {
+    if (unit.some(j => !entries[j].sets?.[0] || started(entries[j]))) return ''
+    const list = new Intl.ListFormat(dateLocale(), { type: 'conjunction' }).format(unit.map(j => nameOf(entries[j])))
+    const members = unit.map(j => {
+      const e = entries[j]
+      return t(BRIEF.member, nameOf(e), forWords(rowWords(workRow(e), e, modeOfEntry(e), exUnitOf(S, e.id))))
+    })
+    return [t(entry.sgCircuit ? BRIEF.circuit : BRIEF.superset, list), ...members, restLine].filter(Boolean).join(' ')
+  }
+  if (next.i !== 0 || started(entry)) return ''
+  const view = viewEntry(S, entry) || entry
+  const mode = modeOfEntry(entry)
+  const uw = exUnitOf(S, entry.id)
+  const warm = mode === 'reps' ? view.sets.filter(isWarmupRow) : []
+  const top = Math.max(0, ...warm.map(x => Number(x.w) || 0))
+  const work = view.sets.filter(x => !isWarmupRow(x)).map(x => rowWords(x, entry, mode, uw))
+  const n = work.length
+  const same = work.every(x => x.w === work[0]?.w && x.amt === work[0]?.amt)
+  const then = top > 0 || !!lastTimeLine(S, entry)
+  let sets = ''
+  const { w, amt } = work[0] || {}
+  if (n && same) sets = w && amt
+    ? (then ? tn('Then {0} set of {1} at {2}.', 'Then {0} sets of {1} at {2}.', n, amt, w) : tn('{0} set of {1} at {2}.', '{0} sets of {1} at {2}.', n, amt, w))
+    : (then ? tn('Then {0} set of {1}.', 'Then {0} sets of {1}.', n, amt || w) : tn('{0} set of {1}.', '{0} sets of {1}.', n, amt || w))
+  else if (n) sets = then ? tn('Then {0} set, starting with {1}.', 'Then {0} sets, starting with {1}.', n, forWords(work[0])) : tn('{0} set, starting with {1}.', '{0} sets, starting with {1}.', n, forWords(work[0]))
+  return [nameOf(entry) && `${nameOf(entry)}.`, lastTimeLine(S, entry), top > 0 ? tn('{0} warm-up set, up to {1}.', '{0} warm-up sets, building up to {1}.', warm.length, weightWords(top, uw)) : '', sets, restLine].filter(Boolean).join(' ')
+}
+
+const markBriefed = (S, idx, brief) => { const l = lastTimeLine(S, S.active.entries[idx]); if (l && brief.includes(l)) briefed.add(idx) }
+
 export const cues = {
-  /** A rest began after a set of entry `forIdx`: the next set, then the style's line for it. */
-  restStarted(forIdx) {
+  /** A rest began after set `forSet` of entry `forIdx`: the next set, then what to say about the
+   *  set that was done and the one coming, by how much the profile wants said (voice-styles cueLevel). */
+  restStarted(forIdx, forSet, restSec) {
     const S = live()
     if (!S) return
     const next = nextSetAfter(S.active, forIdx)
+    const level = cueLevelOf(S)
+    const key = Number.isInteger(forSet) ? setKey(S, forIdx, forSet) : null
+    // A rest restarted for the set whose news was said: the facts again, never the news.
+    const again = !!key && newsFor?.key === key
+    const wasRecord = again ? newsFor.wasRecord : !!recordFor && recordFor.idx === forIdx && recordFor.i === forSet
+    if (key && !again) newsFor = { key, wasRecord }
+    recordFor = null
     if (!next) return
-    say(S, restStartText(S, forIdx))
-    moment(S, isLastSet(S.active, next) && hasSomething(S, 'lastSet') ? 'lastSet' : 'restStart')
+    const m = isLastSet(S.active, next) && hasSomething(S, 'lastSet') ? 'lastSet' : 'restStart'
+    // A record set's news was the record line, said when the trophy showed. "Records and the end"
+    // says only that; an own clip for the moment is played in place of the news line.
+    // A new exercise (or group) is briefed in place of its set line and intro: outcome, milestone, briefing.
+    let brief = ''
+    if (level !== 'end' && !again) { try { brief = briefingText(S, next, { restSec }) } catch { /* the set line below */ } }
+    if (brief) markBriefed(S, next.idx, brief)
+    let news = again || wasRecord || level === 'end' ? '' : newsLine(S, forIdx, forSet, next, !!brief)
+    // An own clip for the moment replaces the outcome line, unless a briefing is said and the clip is skipped (R14).
+    if (level === 'rest' && news && !brief && voiceClipsOf(S, m).length) news = ''
+    if (!brief) say(S, restStartText(S, forIdx))
+    if (news) say(S, news)
+    if (!again && level !== 'end' && cueStyleOf(S) !== 'own') {
+      try { // a failure here costs only the milestone
+        const ms = factsFor(S, 'set', { now: Date.now() }).find(f => f.kind === 'milestone')
+        const line = ms && !milestonesSaid.some(x => x.what === ms.vals.what && x.n === ms.vals.n) && factLine(S, ms)
+        if (line) { milestonesSaid.push(ms.vals); say(S, line) }
+      } catch { /* the rest goes on */ }
+    }
+    if (brief) say(S, brief)
+    const note = noteLine(S, next.idx)
+    if (note) say(S, note)
+    if (level === 'end' || ((news || brief) && level === 'rest')) return
+    if (wasRecord && level !== 'every') return
+    moment(S, m)
   },
   /** A rest's second ticked: 10 s before the end once, on rests long enough for it to help. */
   restLeft(left, total) { if (left === 10 && total >= 20) { const S = live(); if (S) moment(S, 'tenLeft') } },
   /** The rest ran out on screen. */
   restOver() { const S = live(); if (S) moment(S, 'restOver') },
-  /** A set just earned a record trophy (views/Workout.jsx cheerRecord). */
-  record() { const S = live(); if (S) moment(S, 'record') },
-  /** A workout begins: the first exercise's first set, named. Only a rest announced anything
-   *  before, so the first exercise went unsaid until its first set was done — worked around with
-   *  a dummy rest before it (#1210). */
+  /** A set just earned a record trophy (views/Workout.jsx cheerRecord): a clip of one's own, else
+   *  the style's line, else "That's a new best on ..."; one record line, and that set's rest says
+   *  no outcome line after it. */
+  record(forIdx, forSet) {
+    const S = live()
+    if (!S) return
+    recordFor = { idx: forIdx, i: forSet }
+    if (hasSomething(S, 'record')) { moment(S, 'record'); return }
+    const name = nameOf(S.active.entries?.[forIdx])
+    if (cueStyleOf(S) !== 'own' && name) say(S, t(NEWS.record, name))
+  },
+  /** A workout begins: the start line (greeting and facts), the first exercise's briefing or its first
+   *  set named, and its note. Only a rest announced anything before, so the first exercise went
+   *  unsaid until its first set was done (#1210). */
   began() {
     const S = live()
+    recordFor = newsFor = null
+    milestonesSaid = []
+    notesRead.clear()
+    briefed.clear()
     const entry = S?.active?.entries?.[Number.isInteger(S?.active?.cur) ? S.active.cur : 0]
     const i = (entry?.sets || []).findIndex(notDone)
     if (!entry || i < 0) return
-    const ex = EXIDX[entry.id]
-    const name = (ex ? exerciseNameFor(ex) : (entry.n || '')) || null
-    say(S, setCueText(S, entry, i, { name }))
+    if (cueLevelOf(S) !== 'end' && cueStyleOf(S) !== 'own' && !S.active.backfill) {
+      try { // a failure here must never cost the lifter the first set
+        const said = readSaid()
+        const facts = rankFacts(factsFor(S, 'start', { now: Date.now() }), said, { max: 2 })
+        const text = startText(S, facts)
+        if (text) { say(S, text); writeSaid(noteSaid(said, usedKinds(S, facts, text), S.active.start)) }
+      } catch { /* the first set is still said below */ }
+    }
+    let brief = ''
+    if (cueLevelOf(S) !== 'end') { try { brief = briefingText(S, { idx: S.active.entries.indexOf(entry), i }) } catch { /* the set line below */ } }
+    if (brief) { say(S, brief); markBriefed(S, S.active.entries.indexOf(entry), brief) }
+    else say(S, setCueText(S, entry, i, { name: nameOf(entry) || null }))
+    if (!brief && cueLevelOf(S) !== 'end' && cueStyleOf(S) !== 'own') { const intro = introLine(S, { idx: S.active.entries.indexOf(entry), i }); if (intro) say(S, intro) }
+    const note = noteLine(S, S.active.entries.indexOf(entry))
+    if (note) say(S, note)
     cues.prepareFixed()
   },
   /** Has the Natural voice make the lines that never change ahead (so they play at once): the
@@ -265,6 +464,30 @@ export const cues = {
     if (!S) return
     const text = restStartText(S, forIdx)
     if (text) say(S, text)
+    const next = nextSetAfter(S.active, forIdx)
+    if (text && next && cueLevelOf(S) !== 'end' && cueStyleOf(S) !== 'own') { const intro = introLine(S, next); if (intro) say(S, intro) }
+    const note = next ? noteLine(S, next.idx) : ''
+    if (note) say(S, note)
+  },
+  /** The workout is being saved (sheets.jsx doFinishWorkout, before it is cleared): how long it
+   *  took, the minutes the summary shows (`w`, the workout as built: its end is cut at a pause). */
+  finished(S, w) {
+    const A = S?.active
+    recordFor = newsFor = null
+    notesRead.clear()
+    briefed.clear()
+    if (!A || A.backfill || !live() || cueStyleOf(S) === 'own' || !(A.entries || []).some(e => (e.sets || []).some(x => x.done && !isWarmupRow(x)))) return
+    const min = Math.floor(((Number(w?.end) || 0) - (Number(w?.start) || 0)) / 60000)
+    try {
+      const said = readSaid()
+      const all = factsFor(S, 'finish', { now: w.end, workout: w })
+        .filter(f => !(f.kind === 'milestone' && milestonesSaid.some(m => m.what === f.vals.what && m.n === f.vals.n)))
+      const facts = rankFacts(all, said, { max: 3, at: w.start })
+      const text = finishText(S, facts, min)
+      say(S, text)
+      writeSaid(noteSaid(said, usedKinds(S, facts, text), w.start))
+    } catch { if (min >= 1) say(S, t(NEWS.closer, tnf('{0} minute', '{0} minutes', min, fmtNum(min)))) }
+    milestonesSaid = []
   },
   /** A count-in or the end of a hold: a number, cutting off whatever is still being said. */
   count(n) { if (n >= 1 && n <= 3) { const S = live(); if (S) say(S, String(n), { queue: false, plain: true }) } },

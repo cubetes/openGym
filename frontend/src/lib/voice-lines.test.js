@@ -1,0 +1,132 @@
+import { describe, expect, it } from 'vitest'
+import { factLine, startText, finishText, weightWords, speakableNote, speechMs } from './voice-lines.js'
+import { FACT_LINES, CLOSERS, NEWS } from './voice-styles.js'
+import { _setLangState } from './i18n-core.js'
+import de from '../locales/de.js'
+import ru from '../locales/ru.js'
+
+const S = { unit: 'kg' }
+
+describe('voice-lines', () => {
+  it('starts with the greeting, then the week', () => {
+    const facts = [{ kind: 'dayPart', vals: { part: 'evening' } }, { kind: 'weekVsSamePoint', vals: { n: 3, before: 2 } }]
+    expect(startText(S, facts)).toBe('Good evening. Let’s get to work. 3 workouts this week, 2 at this point last week.')
+  })
+
+  it('finishes with the minutes, the facts and the style closer', () => {
+    const facts = [{ kind: 'records', vals: { n: 1, name: 'Bench Press' } }]
+    expect(finishText({ ...S, cueStyle: 'plain' }, facts, 52)).toBe('Done in 52 minutes. A new best on Bench Press today. Good work.')
+    expect(finishText({ ...S, cueStyle: 'calm' }, [], 52)).toBe('Done in 52 minutes. Well done. Rest well.')
+    expect(finishText({ ...S, cueStyle: 'nope' }, [], 52)).toBe('Done in 52 minutes. Good work.')
+  })
+
+  it('stops adding facts before 70 words, the closer still last', () => {
+    const long = { kind: 'weekTotal', vals: { kg: 12000 } }
+    const out = finishText(S, Array(6).fill(long), 40)
+    expect(out.split(/\s+/).length).toBeLessThanOrEqual(70)
+    expect(out.split('lifted this week').length - 1).toBeLessThan(6)
+    expect(out.endsWith('Good work.')).toBe(true)
+  })
+
+  it('says a trend in the unit the exercise is shown in', () => {
+    const lb = { unit: 'kg', exUnit: { bench: { unit: 'lb', _ts: 1 } } }
+    expect(factLine(lb, { kind: 'trend4w', vals: { id: 'bench', name: 'Bench Press', kg: 2.5 } })).toBe('Your estimated max on Bench Press is up 6 pounds over 4 weeks.')
+    expect(factLine(S, { kind: 'trend4w', vals: { id: 'bench', name: 'Bench Press', kg: 2.5 } })).toBe('Your estimated max on Bench Press is up 3 kilos over 4 weeks.')
+  })
+
+  it('says tonnes in the profile unit, in full', () => {
+    expect(factLine({ unit: 'lb' }, { kind: 'milestone', vals: { what: 'tonnes', n: 5 } })).toBe('5,000 pounds lifted, all time.')
+    expect(factLine(S, { kind: 'weekTotal', vals: { kg: 12345.6 } })).toBe('12,346 kilos lifted this week, more than at this point last week.')
+  })
+
+  it('says the plural and the zero cases', () => {
+    expect(factLine(S, { kind: 'streak', vals: { weeks: 3 } })).toBe('3 weeks in a row.')
+    expect(factLine(S, { kind: 'weekLeft', vals: { left: 0 } })).toBe('That’s your week done.')
+    expect(factLine(S, { kind: 'weekLeft', vals: { left: 2 } })).toBe('2 more to hit your week.')
+    expect(factLine(S, { kind: 'records', vals: { n: 2, name: '' } })).toBe('2 new bests today.')
+  })
+
+  it('stops at the 50 word limit, in ranked order', () => {
+    const f = { kind: 'weekTotal', vals: { kg: 5 } }
+    const out = startText(S, [{ kind: 'dayPart', vals: { part: 'night' } }, ...Array(6).fill(f)])
+    expect(out.split(/\s+/).length).toBeLessThanOrEqual(50)
+    expect(out.split('lifted this week').length - 1).toBeLessThan(6)
+    expect(out.startsWith('A late one.')).toBe(true)
+  })
+
+  it('reads the plural forms of a pack', () => {
+    _setLangState('ru', ru)
+    try {
+      expect(factLine(S, { kind: 'streak', vals: { weeks: 5 } })).toBe('5 недель подряд.')
+    } finally { _setLangState('en', null) }
+  })
+
+  it('says nothing for an unknown kind', () => {
+    expect(factLine(S, { kind: 'zzz', vals: {} })).toBe('')
+  })
+
+  it('has every new line in a pack', () => {
+    const src = [...Object.values(FACT_LINES), ...Object.values(CLOSERS), '{0} week in a row.', '{0} weeks in a row.', '{0} new best today.', '{0} new bests today.']
+    expect(src.filter(k => !(k in de))).toEqual([])
+    expect(NEWS.closer in de).toBe(true)
+    expect(weightWords(1, 'kg')).toBe('1 kilo')
+  })
+})
+
+describe('speakableNote', () => {
+  it('drops symbols and emoji, and keeps the words', () => {
+    const out = speakableNote('SESIÓN: máx. ~75 min · 4x8 → RIR 2 💪 *tempo* #3 a_b | c')
+    expect(out).not.toMatch(/[~·→*#_|💪]/u)
+    expect(out).toContain('4x8')
+    expect(out).toContain('RIR 2')
+  })
+  it('turns line breaks into sentence ends', () => {
+    expect(speakableNote('Grip wide\nElbows in.\n\nPause at the bottom')).toBe('Grip wide. Elbows in. Pause at the bottom.')
+  })
+  it('stops at the end of the sentence that passes the limit, and keeps that sentence whole', () => {
+    const note = Array.from({ length: 60 }, (_, i) => `Sentence number ${i} is here.`).join(' ')
+    const out = speakableNote(note)
+    expect(out.endsWith('here.')).toBe(true)
+    expect(out.length).toBeLessThan(note.length)
+    expect(speechMs(out)).toBeGreaterThanOrEqual(30000)
+    expect(speechMs(out.slice(0, out.lastIndexOf('. ') + 1))).toBeLessThan(30000)
+  })
+  it('drops emoji modifiers, flags and keycaps', () => {
+    expect(speakableNote('Nice 👍🏽 go 🇪🇸 do 1️⃣ now')).toBe('Nice go do 1 now.')
+  })
+  it('does not put a full stop after a colon or comma', () => {
+    expect(speakableNote('Warm-up:\n2 sets')).toBe('Warm-up. 2 sets.')
+  })
+  it('cuts a note with no full stop at a space, never mid-word', () => {
+    const out = speakableNote(Array(300).fill('word').join(' '))
+    expect(out.endsWith('word')).toBe(true)
+    expect(out.split(' ').every(w => w === 'word')).toBe(true)
+    expect(speechMs(out)).toBeLessThan(30000)
+    expect(speechMs(out)).toBeGreaterThan(28000)
+  })
+  it('cuts a script with no spaces at the character that reaches the limit', () => {
+    const out = speakableNote('ก'.repeat(900))
+    expect(speechMs(out)).toBeGreaterThanOrEqual(30000)
+    expect(speechMs(out.slice(0, -1))).toBeLessThan(30000)
+  })
+  it('drops a long sentence that follows a short one, and cuts mixed scripts at the character', () => {
+    expect(speakableNote('Setup.\n' + Array(300).fill('word').join(' '))).toBe('Setup.')
+    const out = speakableNote('注意 ' + '字'.repeat(800))
+    expect(out.length).toBeGreaterThan(400)
+    expect(speechMs(out)).toBeGreaterThanOrEqual(30000)
+  })
+  it('knows sentence ends in other scripts', () => {
+    const note = Array.from({ length: 80 }, (_, i) => `第${i}句话在这里。`).join('')
+    const out = speakableNote(note)
+    expect(out.endsWith('。')).toBe(true)
+    expect(out.length).toBeLessThan(note.length)
+    expect(speechMs(out)).toBeGreaterThanOrEqual(30000)
+    expect(speechMs(out.slice(0, out.lastIndexOf('。', out.length - 2) + 1))).toBeLessThan(30000)
+  })
+  it('keeps a short note whole and says nothing for none', () => {
+    expect(speakableNote('Slow down.')).toBe('Slow down.')
+    expect(speakableNote('')).toBe('')
+    expect(speakableNote(undefined)).toBe('')
+    expect(speakableNote(' · ~ ')).toBe('')
+  })
+})

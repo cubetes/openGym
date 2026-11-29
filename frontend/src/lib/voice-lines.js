@@ -1,0 +1,86 @@
+// Turns the facts of voice-facts.js into spoken lines. One neutral set of lines for every style;
+// only the closer at the end follows the style. The clock is not read here.
+import { t, tn, tnf } from './i18n-core.js'
+import { fmtNum } from './format.js'
+import { exUnitOf, shownWeight, profileUnit } from './ex-unit.js'
+import { cueStyleOf, NEWS, FACT_LINES as L, CLOSERS } from './voice-styles.js'
+
+/** A weight said in words, in the unit given ("80 kilos", "45 pounds"). */
+export const weightWords = (w, unit) => (unit === 'lb' ? tnf('{0} pound', '{0} pounds', w, fmtNum(w)) : tnf('{0} kilo', '{0} kilos', w, fmtNum(w)))
+
+// About how long a line takes to say, in ms: enough for a clip not to start over it.
+export const speechMs = (text, rate = 1) => Math.round((350 + String(text || '').length * 65) / (rate > 0 ? rate : 1))
+
+/** A note as it is said: symbols and emoji dropped, line breaks as sentence ends, cut after the
+ *  sentence whose end passes `maxMs` of speech: that sentence stays whole, and a later sentence that
+ *  alone passes it is dropped. A first sentence that alone passes it is cut at the last space before
+ *  (a space in the first half of the cut does not count; a script with no spaces is cut at the character).
+ *  '' for none. */
+export function speakableNote(text, maxMs = 30000) {
+  const flat = String(text || '').replace(/[·•→~*#_|\uFE0F\u200D\u20E3]|\p{Extended_Pictographic}|\p{Emoji_Modifier}|\p{Regional_Indicator}/gu, ' ')
+    .split(/[\r\n]+/).map(l => l.replace(/\s+/g, ' ').trim()).filter(l => /[\p{L}\p{N}]/u.test(l))
+    .map(l => l.replace(/[,;:]$/, '.')).map(l => (/[.!?…。！？।؟۔]$/.test(l) ? l : l + '.')).join(' ')
+  let out = ''
+  for (const sentence of flat.match(/.+?(?:[.!?…]+(?=\s|$)|[。！？।؟۔]+|$)/gs) || []) {
+    if (speechMs(sentence.trim()) >= maxMs) {
+      if (out) return out
+      let n = 1
+      while (n < sentence.length && speechMs(sentence.slice(0, n)) < maxMs) n++
+      const head = sentence.slice(0, n)
+      const sp = head.lastIndexOf(' ')
+      return (sp > head.length / 2 ? head.slice(0, sp) : head).trim() // a far-back space (mixed scripts) is no word end
+    }
+    out = (out + ' ' + sentence.trim()).trim()
+    if (speechMs(out) >= maxMs) break
+  }
+  return out
+}
+
+// Volumes are in the profile's unit (R6); the milestone's n is the rung in thousands of it.
+const volWords = (S, v) => weightWords(Math.round(v), profileUnit(S))
+
+const LINES = {
+  dayPart: (S, v) => t(L[v.part]),
+  weekCount: (S, v) => t(L.weekCount, v.n),
+  weekVsSamePoint: (S, v) => t(L.weekVsSamePoint, tn('{0} workout', '{0} workouts', v.n), v.before),
+  weekTotal: (S, v) => t(L.weekTotal, volWords(S, v.kg)),
+  trend4w: (S, v) => t(L.trend4w, v.name, weightWords(Math.round(shownWeight(S, v.id, v.kg)), exUnitOf(S, v.id))),
+  todayVsUsual: (S, v) => t(L.todayVsUsual, v.name),
+  // LADDERS.sets rungs all end in 0, which is why plain t() reads right in plural packs.
+  milestone: (S, v) => (v.what === 'tonnes' ? t(L.tonnes, volWords(S, v.n * 1000)) : t(L[v.what], fmtNum(v.n))),
+  streak: (S, v) => tn('{0} week in a row.', '{0} weeks in a row.', v.weeks),
+  weekLeft: (S, v) => (v.left ? tn(L.weekMore, L.weekMore, v.left) : t(L.weekDone)),
+  records: (S, v) => (v.n === 1 ? t(L.recordOne, v.name) : tn('{0} new best today.', '{0} new bests today.', v.n)),
+}
+
+/** One fact as a spoken line; '' for a kind not known. */
+export const factLine = (S, fact) => LINES[fact?.kind]?.(S, fact.vals || {}) || ''
+
+/** The kinds of `facts` whose line made it into `text` (the word budget cuts the rest): only those count as said.
+ *  lean: a substring match, so a line that is part of another would count; compare per fact if lines ever nest. */
+export const usedKinds = (S, facts, text) => facts.filter(f => { const l = factLine(S, f); return l && text.includes(l) }).map(f => f.kind)
+
+// lean: counts words badly in Chinese and Japanese; switch to speechMs if those packs read long.
+const words = s => s.split(/\s+/).length
+
+// `head` always goes in; each fact after it only while the total stays within `max` words.
+function build(S, head, facts, max, tail = '') {
+  const out = head ? [head] : []
+  for (const f of facts) {
+    const line = factLine(S, f)
+    if (!line) continue
+    if (words([...out, line, tail].filter(Boolean).join(' ')) > max) break
+    out.push(line)
+  }
+  if (tail) out.push(tail)
+  return out.join(' ')
+}
+
+/** What is said when a workout starts: the greeting, then the facts, within 50 words. */
+export const startText = (S, facts) => build(S, '', facts, 50)
+
+/** What is said at the finish: how long, then the facts within 70 words, then the style's closer. */
+export function finishText(S, facts, minutes) {
+  const head = minutes >= 1 ? t(NEWS.closer, tnf('{0} minute', '{0} minutes', minutes, fmtNum(minutes))) : ''
+  return build(S, head, facts, 70, t(CLOSERS[cueStyleOf(S)] || CLOSERS.plain))
+}
