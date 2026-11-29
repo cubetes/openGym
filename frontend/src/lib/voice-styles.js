@@ -69,9 +69,20 @@ export const FACT_LINES = {
   afternoon: 'Good afternoon. Let’s get to work.',
   evening: 'Good evening. Let’s get to work.',
   night: 'A late one. Let’s get to work.',
+  morningBare: 'Good morning.',
+  afternoonBare: 'Good afternoon.',
+  eveningBare: 'Good evening.',
+  nightBare: 'A late one.',
   weekCount: 'Workout {0} this week.',
+  planToday: 'Welcome to {0}, workout {1} of {2} this week.',
+  planTodayFree: 'Workout {0} of {1} this week.',
+  tomorrow: 'Tomorrow: {0}.',
+  tomorrowRest: 'Tomorrow is a rest day.',
+  nextTime: 'Next time: {0}.',
+  nextRest: 'Next is a rest day.',
   weekVsSamePoint: '{0} this week, {1} at this point last week.',
   weekTotal: '{0} lifted this week, more than at this point last week.',
+  weekTotalAbout: 'About {0} lifted this week, more than at this point last week.',
   trend4w: 'Your estimated max on {0} is up {1} over 4 weeks.',
   todayVsUsual: 'More work than your usual {0}.',
   workouts: 'Workout number {0}.',
@@ -80,6 +91,9 @@ export const FACT_LINES = {
   weekDone: 'That’s your week done.',
   weekMore: '{0} more to hit your week.',
   recordOne: 'A new best on {0} today.',
+  // Closers that replace the style's: the week's last workout, and a day with a record (the week's wins).
+  weekFull: 'Well earned. Enjoy it.',
+  recordDay: 'A day for the record books. Good work.',
 }
 
 // Only the closer follows the style. Style `own` says none of these lines.

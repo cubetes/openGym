@@ -63,8 +63,8 @@ describe('voice-news', () => {
 
   it('a cooled kind\'s slot goes to the next-ranked fact', () => {
     let said = [];
-    for (const at of [1, 2, 3]) said = noteSaid(said, ['trend4w'], at);
-    expect(kinds(rankFacts([{ kind: 'trend4w' }, { kind: 'streak' }, { kind: 'weekCount' }], said, { max: 2 }))).toEqual(['streak', 'weekCount']);
+    for (const at of [1, 2, 3]) said = noteSaid(said, ['streak'], at);
+    expect(kinds(rankFacts([{ kind: 'streak' }, { kind: 'todayVsUsual' }, { kind: 'weekCount' }], said, { max: 2 }))).toEqual(['todayVsUsual', 'weekCount']);
   });
 
   it('dayPart stays first and free', () => {
@@ -92,7 +92,102 @@ describe('voice-news', () => {
     expect(rankFacts([{ kind: 'weekCount' }], said, { max: 3, at: 1 })).toEqual([]);
     expect(kinds(rankFacts([{ kind: 'weekCount' }], said, { max: 3, at: 2 }))).toEqual(['weekCount']);
     // Cut by max, the week comparison covers nothing: the count is said.
+    expect(kinds(rankFacts([{ kind: 'weekTotal' }, { kind: 'weekVsSamePoint' }], [], { max: 3, at: 1 }))).toEqual(['weekVsSamePoint']); // one subject: the higher-ranked is said
+    const stale = noteSaid([], ['weekVsSamePoint'], 0);
+    expect(kinds(rankFacts([{ kind: 'weekTotal' }, { kind: 'weekVsSamePoint' }], stale, { max: 3, at: 1 }))).toEqual(['weekTotal']); // a stale count ranks lower: the total wins
     expect(kinds(rankFacts([{ kind: 'records' }, { kind: 'weekVsSamePoint' }, { kind: 'weekCount' }], [], { max: 1, at: 3 }))).toEqual(['records']);
     expect(kinds(rankFacts([{ kind: 'weekVsSamePoint' }, { kind: 'weekCount' }, { kind: 'streak' }], [], { max: 2, at: 3 }))).toEqual(['weekVsSamePoint', 'streak']);
+  });
+
+  it('a workout where nothing was said moves the cool-down on: a fact is never silenced for good', () => {
+    let said = [];
+    const heard = [];
+    for (let i = 1; i <= 8; i++) {
+      const picked = rankFacts([{ kind: 'weekLeft', vals: { left: 2 } }], said, { max: 3, at: i * 1000 });
+      heard.push(picked.length);
+      said = noteSaid(said, picked.map((f) => f.kind), i * 1000);
+    }
+    expect(heard).toEqual([1, 1, 1, 0, 1, 1, 1, 0]);
+  });
+
+  it('the plan lines are never ranked, cooled or counted: planToday leads, week done then planNext close', () => {
+    let said = [];
+    for (const at of [1, 2, 3]) said = noteSaid(said, ['planToday', 'planNext', 'weekLeft'], at);
+    const facts = [{ kind: 'dayPart' }, { kind: 'planToday' }, { kind: 'planNext' }, { kind: 'streak' }, { kind: 'weekLeft', vals: { left: 0 } }, { kind: 'records' }];
+    expect(kinds(rankFacts(facts, said, { max: 1 }))).toEqual(['dayPart', 'planToday', 'records', 'weekLeft', 'planNext']);
+  });
+
+  it('a weekLeft that still has some to go is ranked as before', () => {
+    expect(kinds(rankFacts([{ kind: 'weekLeft', vals: { left: 2 } }, { kind: 'records' }], [], { max: 1 }))).toEqual(['records']);
+  });
+
+  it('planToday covers weekCount, at the start and at the finish', () => {
+    expect(kinds(rankFacts([{ kind: 'weekCount' }, { kind: 'planToday' }], [], { max: 2 }))).toEqual(['planToday']);
+    const said = noteSaid([], ['planToday'], 7);
+    expect(kinds(rankFacts([{ kind: 'weekCount' }], said, { max: 2, at: 7 }))).toEqual([]);
+    expect(kinds(rankFacts([{ kind: 'weekCount' }], said, { max: 2, at: 8 }))).toEqual(['weekCount']);
+  });
+
+  describe('the trend waits until its number moves (R43)', () => {
+    const DAY = 86400000;
+    const trend = (id, n) => ({ kind: 'trend4w', vals: { id, name: id, kg: n, n } });
+    const said = (id, n, at) => noteSaid([], [trend(id, n)], at);
+    const pick = (facts, list, at) => kinds(rankFacts(facts, list, { max: 1, at }));
+
+    it('two rising lifts and room for one: the first in workout order is kept', () => {
+      expect(rankFacts([trend('x1', 5), trend('x2', 9)], [], { max: 1, at: 1000 * DAY }).map(f => f.vals.id)).toEqual(['x1']);
+    });
+
+    it('said at workout 1 with number 3: not at workout 2 three days later with 3, said at workout 3 with 5', () => {
+      const w1 = 1000 * DAY;
+      const list = said('x1', 3, w1);
+      expect(pick([trend('x1', 3)], list, w1 + 3 * DAY)).toEqual([]);
+      expect(pick([trend('x1', 5)], list, w1 + 6 * DAY)).toEqual(['trend4w']);
+    });
+
+    it('the same number is said again after 14 days', () => {
+      const w1 = 1000 * DAY;
+      const list = said('x1', 3, w1);
+      expect(pick([trend('x1', 3)], list, w1 + 14 * DAY)).toEqual([]);
+      expect(pick([trend('x1', 3)], list, w1 + 15 * DAY)).toEqual(['trend4w']);
+    });
+
+    it('is per lift: another lift is still said, and the kind cool-down does not apply', () => {
+      let list = [];
+      for (const d of [0, 1, 2]) list = noteSaid(list, [trend('x1', 3 + d)], (1000 + d) * DAY);
+      expect(pick([trend('x1', 6)], list, 1003 * DAY)).toEqual(['trend4w']); // number moved, kind said in all 3 recent
+      expect(pick([trend('x2', 3)], said('x1', 3, 1000 * DAY), 1001 * DAY)).toEqual(['trend4w']);
+    });
+
+    it('an old row with no lift still reads, and says nothing about a lift', () => {
+      expect(pick([trend('x1', 3)], noteSaid([], ['trend4w'], 1000 * DAY), 1001 * DAY)).toEqual(['trend4w']);
+    });
+
+    it('a trend row keeps its lift and number; a milestone its rung', () => {
+      const row = noteSaid([], [trend('x1', 3), { kind: 'milestone', vals: { what: 'sets', n: 1000 } }, 'streak'], 5);
+      expect(row).toEqual([{ kind: 'trend4w', id: 'x1', n: 3, at: 5 }, { kind: 'milestone', what: 'sets', n: 1000, at: 5 }, { kind: 'streak', at: 5 }]);
+    });
+  });
+
+  it('milestones are matched by what and n: a workout-number one does not block a sets one the same day', () => {
+    const list = noteSaid([], [{ kind: 'milestone', vals: { what: 'workouts', n: 100 } }], 9);
+    const sets = { kind: 'milestone', vals: { what: 'sets', n: 1000 } };
+    const wk100 = { kind: 'milestone', vals: { what: 'workouts', n: 100 } };
+    expect(rankFacts([sets, wk100], list, { max: 3, at: 9 })).toEqual([sets]);
+  });
+
+  it('the 14 days are counted by calendar day, not by the hour', () => {
+    const at1 = new Date(2026, 10, 2, 7, 5).getTime();
+    const list = noteSaid([], [{ kind: 'trend4w', vals: { id: 'x1', n: 3 } }], at1);
+    const f = { kind: 'trend4w', vals: { id: 'x1', name: 'x1', kg: 3, n: 3 } };
+    expect(kinds(rankFacts([f], list, { max: 1, at: new Date(2026, 10, 16, 18, 5).getTime() }))).toEqual([]); // same weekday, 2 weeks on, later in the day
+    expect(kinds(rankFacts([f], list, { max: 1, at: new Date(2026, 10, 17, 6, 0).getTime() }))).toEqual(['trend4w']);
+  });
+
+  it('R63: with the start\'s count said, the finish gives last week only', () => {
+    const wv = { kind: 'weekVsSamePoint', vals: { n: 3, before: 2 } };
+    const said = noteSaid([], ['planToday'], 5);
+    expect(rankFacts([wv], said, { max: 1, at: 5 })[0].vals).toEqual({ n: 3, before: 2, beforeOnly: true });
+    expect(rankFacts([wv], noteSaid([], ['dayPart'], 5), { max: 1, at: 5 })[0].vals).toEqual({ n: 3, before: 2 });
   });
 });
