@@ -6218,4 +6218,6 @@ export default {
   "Then {0} sets of {1} at {2}.": "Utána {0} sorozat, {1}, {2} súllyal.",
   "{0} set of {1} at {2}.": "{0} sorozat, {1}, {2} súllyal.",
   "{0} sets of {1} at {2}.": "{0} sorozat, {1}, {2} súllyal.",
+  "Read my notes": "Jegyzeteim felolvasása",
+  "Each exercise’s note, read when it starts.": "Minden gyakorlat jegyzete, felolvasva, amikor elkezdődik.",
 }

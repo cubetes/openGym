@@ -6180,4 +6180,6 @@ export default {
   "Then {0} sets of {1} at {2}.": "Lalu {0} set {1} dengan {2}.",
   "{0} set of {1} at {2}.": "{0} set {1} dengan {2}.",
   "{0} sets of {1} at {2}.": "{0} set {1} dengan {2}.",
+  "Read my notes": "Bacakan catatan saya",
+  "Each exercise’s note, read when it starts.": "Catatan tiap latihan, dibacakan saat latihan dimulai.",
 };
