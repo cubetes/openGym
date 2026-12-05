@@ -26,7 +26,8 @@
 //
 // All of it in the app's language, through lib/speech.js (the phone's voice, which turns music
 // down for a moment and never pauses it; the browser's elsewhere). Only while a workout runs and
-// the page is on screen: a locked phone keeps the end tone and the notification it always had.
+// the page is on screen; a locked iPhone gets the rest-over line baked into the rest notification
+// (restOverCue), the rest keep the end tone and the notification they always had.
 // useUI calls these at the moments above; what to say is worked out here, from the state.
 //
 // Settings → Timer alerts → Voice (v1.4.5) adds a voice, a speed and a pitch (lib/speech.js), a
@@ -41,7 +42,7 @@ import { fmtNum, isoOf } from './format.js'
 import { t, tn, tnf, exerciseNameFor, dateLocale } from './i18n-core.js'
 import { EXIDX } from './exercises.js'
 import { viewEntry, exUnitOf, shownWeight } from './ex-unit.js'
-import { speak, hush, voiceOpts, speechRateNum } from './speech.js'
+import { speak, hush, voiceOpts, speechRateNum, speechLang } from './speech.js'
 import { useCaption, caption } from './voice-caption.js'
 import { isNatural } from './natural-voice.js'
 import { spokenName, weightWords, speechMs, durationWords, factLine, startText, finishText, usedFacts, speakableNote } from './voice-lines.js'
@@ -582,6 +583,20 @@ const daysSinceLast = (S, w) => {
 }
 
 const markBriefed = (S, idx, brief) => { const l = lastTimeLine(S, S.active.entries[idx]); if (l && brief.includes(l)) briefed.add(idx) }
+
+/**
+ * What a locked iPhone says at the end of a rest (booked with the rest, lib/rest-alert.js): the
+ * person's own clip (with the line as a stand-in), else the style's line with the voice settings, else null. Plain rests only.
+ */
+export function restOverCue(S) {
+  if (!cuesOn(S)) return null
+  // keep: false, so booking does not use up the line the page says if the app stays on screen.
+  const text = pickLine(S, 'restOver', Math.random, { keep: false })
+  const said = text ? { text, lang: speechLang(), ...voiceOpts(S) } : null
+  const clip = pickClip(S, 'restOver')
+  // A clip's file may not be on this phone (synced from another device): the line then stands in.
+  return clip ? { clip: clip.m.hash, ...said } : said
+}
 
 export const cues = {
   /** A rest began after set `forSet` of entry `forIdx`: the next set, then what to say about the

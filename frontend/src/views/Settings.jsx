@@ -917,7 +917,7 @@ export default function Settings({ page = null, find = null, via = null, entryKe
         <div className="alert-foot">
           {speech ? <>
             <p className="sect-f">{t('Says your next set, “10 seconds” and “Rest is over”, and counts holds down.')}</p>
-            <p className="sect-f">{t('Only while the app is on screen. Music turns down for a moment, it never stops.')}</p>
+            <p className="sect-f">{MOBILE && iPhone ? t('Only while the app is on screen. With the iPhone locked, the end of a rest is still said, unless it is on silent. Music turns down for a moment, it never stops.') : t('Only while the app is on screen. Music turns down for a moment, it never stops.')}</p>
             {iPhone && !canVibrate && <p className="sect-f" data-find={find('Vibrate')}>{t('iPhone doesn’t let openGym vibrate. A sound or a flash does the job.')}</p>}
           </> : <p className="sect-f" data-find={find('Spoken cues', 'Voice')}>{t('This browser can’t speak. Try another one.')}</p>}
         </div>
