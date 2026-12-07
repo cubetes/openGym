@@ -14,8 +14,11 @@ import org.json.JSONArray;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.List;
+import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -124,6 +127,91 @@ final class NaturalVoiceSpeech {
     static void prepare(Context ctx, List<String> texts, String rawVoice, float rate) {
         if (ctx == null || !isSupported()) return;
         NaturalVoiceEngine.prepare(ctx, texts, rawVoice, rate);
+    }
+
+    /**
+     * Synthesizes (or reads from disk cache) and plays a cue synchronously on the caller's thread
+     * for screen-off rest alerts while a WakeLock is held. Returns false if the first audio
+     * segment does not arrive within {@code maxWaitMs}, leaving the caller to fall back to
+     * Android's system TTS.
+     */
+    static boolean speakBlocking(Context ctx, String text, String rawVoice, float rate, long maxWaitMs) {
+        if (ctx == null || text == null || text.trim().isEmpty()) return false;
+        if (!isSupported() || NaturalVoiceEngine.modelRoot(ctx) == null) return false;
+
+        final Context appCtx = ctx.getApplicationContext();
+        final int gen = GENERATION.get();
+        final AtomicBoolean cancelled = new AtomicBoolean(false);
+        final BlockingQueue<BlockingSeg> queue = new LinkedBlockingQueue<>();
+
+        Thread producer = new Thread(() -> {
+            try {
+                NaturalVoiceEngine.renderStreaming(
+                    appCtx,
+                    text,
+                    rawVoice,
+                    rate,
+                    cancelled,
+                    null,
+                    (pcm16, pauseMs, sentenceText) -> {
+                        if (cancelled.get() || gen != GENERATION.get()) return false;
+                        queue.offer(new BlockingSeg(pcm16, pauseMs, false));
+                        return true;
+                    }
+                );
+            } catch (Exception ignored) {
+            } finally {
+                queue.offer(new BlockingSeg(null, 0, true));
+            }
+        }, "NaturalVoiceLocked");
+        producer.setDaemon(true);
+        producer.start();
+
+        BlockingSeg first;
+        try {
+            first = queue.poll(Math.max(200L, maxWaitMs), TimeUnit.MILLISECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            cancelled.set(true);
+            return false;
+        }
+        if (first == null || first.eof || first.pcm16 == null || first.pcm16.length == 0) {
+            cancelled.set(true);
+            return false;
+        }
+
+        acquireFocus(appCtx);
+        try {
+            BlockingSeg cur = first;
+            while (cur != null && !cur.eof) {
+                if (gen != GENERATION.get() || cancelled.get()) break;
+                playSegment(cur.pcm16, cur.pauseMs, text, cancelled, gen, false);
+                cur = queue.poll(Math.max(4000L, maxWaitMs), TimeUnit.MILLISECONDS);
+            }
+            return true;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            cancelled.set(true);
+            return true;
+        } finally {
+            boolean queueIdle;
+            synchronized (LOCK) {
+                queueIdle = !draining && QUEUE.isEmpty();
+            }
+            if (queueIdle) releaseFocus();
+        }
+    }
+
+    private static final class BlockingSeg {
+        final short[] pcm16;
+        final int pauseMs;
+        final boolean eof;
+
+        BlockingSeg(short[] pcm16, int pauseMs, boolean eof) {
+            this.pcm16 = pcm16;
+            this.pauseMs = pauseMs;
+            this.eof = eof;
+        }
     }
 
     static void hush() {
@@ -237,7 +325,7 @@ final class NaturalVoiceSpeech {
                     }
                     hasAudio.set(true);
                     RestAlertPlugin.emitVoiceLoading(false, false);
-                    playSegment(pcm16, trailingPauseMs, req.text, cancelled, req.generation);
+                    playSegment(pcm16, trailingPauseMs, req.text, cancelled, req.generation, true);
                     return !cancelled.get() && req.generation == GENERATION.get();
                 }
             );
@@ -280,7 +368,8 @@ final class NaturalVoiceSpeech {
         int trailingPauseMs,
         String lineText,
         AtomicBoolean cancelled,
-        int generation
+        int generation,
+        boolean emitUi
     ) {
         if (pcm16 == null || pcm16.length == 0) return;
 
@@ -289,7 +378,7 @@ final class NaturalVoiceSpeech {
         short[] padded = new short[totalSamples];
         System.arraycopy(pcm16, 0, padded, 0, pcm16.length);
 
-        emitSegmentLine(pcm16, lineText, trailingPauseMs > 0);
+        if (emitUi) emitSegmentLine(pcm16, lineText, trailingPauseMs > 0);
 
         boolean useStatic = totalSamples <= STATIC_BUFFER_MAX_SAMPLES;
         int minBytes = AudioTrack.getMinBufferSize(

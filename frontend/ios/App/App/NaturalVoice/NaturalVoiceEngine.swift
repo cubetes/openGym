@@ -138,6 +138,42 @@ actor NaturalVoiceEngine {
     /// Renders in progress for a line to say now: the warm-up's `prepare` waits for them, so a line never queues behind it.
     private var renders = 0
 
+    /// Returns the cached WAV URL immediately when already rendered on disk (no actor hop).
+    static func cachedFile(text: String, voice: String, speed: Double) -> URL? {
+        let british = voice.hasPrefix("bf_") || voice.hasPrefix("bm_")
+        let spoken = NaturalVoiceMath.speakable(text, british: british)
+        guard !spoken.isEmpty else { return nil }
+        let url = cacheDir.appendingPathComponent(
+            NaturalVoiceMath.cacheKey(text: spoken, voice: voice, speed: speed, revision: revision + "-s2") + ".wav")
+        return FileManager.default.fileExists(atPath: url.path) ? url : nil
+    }
+
+    /// Returns a rendered WAV within `seconds` (immediately if cached) so lock-screen notification
+    /// baking never outlives Apple's background execution allowance.
+    func renderWithin(text: String, voice: String, speed: Double, seconds: Double = 6.0) async -> URL? {
+        if let hit = Self.cachedFile(text: text, voice: voice, speed: speed) {
+            restartIdleTimer()
+            return hit
+        }
+        guard Self.modelDir() != nil else { return nil }
+        let renderTask = Task<URL?, Never> { [self] in
+            try? await self.render(text: text, voice: voice, speed: speed)
+        }
+        let timeoutTask = Task<URL?, Never> {
+            try? await Task.sleep(nanoseconds: UInt64(max(0.5, seconds) * 1_000_000_000))
+            return nil
+        }
+        return await withTaskGroup(of: URL?.self) { group in
+            group.addTask { await renderTask.value }
+            group.addTask { await timeoutTask.value }
+            let first = await group.next() ?? nil
+            group.cancelAll()
+            renderTask.cancel()
+            timeoutTask.cancel()
+            return first
+        }
+    }
+
     func render(text: String, voice: String, speed: Double) async throws -> URL {
         renders += 1
         defer { renders -= 1 }
