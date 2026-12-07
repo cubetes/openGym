@@ -6364,4 +6364,12 @@ export default {
   "{routine}. Focus on crisp work sets today.": "{routine}. ركّز على مجموعات عمل متقنة اليوم.",
   "New best on {exercise}. Earned with patience.": "رقم شخصي جديد في {exercise}. تحقّق بالصبر.",
   "Solid session today. Rest well.": "جلسة قوية اليوم. خذ قسطًا جيدًا من الراحة.",
+  "The Natural voice to download, and how to get your phone’s best voices for free.": "صوت Natural للتنزيل، وطريقة الحصول على أفضل أصوات هاتفك مجانًا.",
+  "Phone voices": "أصوات الهاتف",
+  "Get more voices": "الحصول على المزيد من الأصوات",
+  "Opens your phone’s speech settings.": "يفتح إعدادات النطق على هاتفك.",
+  "Natural voice speaks English for now. Other languages keep your phone’s voice.": "الصوت الطبيعي يتحدث الإنجليزية حاليًا. اللغات الأخرى تبقى بصوت هاتفك.",
+  "Your phone’s voice keeps speaking.": "يواصل صوت هاتفك التحدث.",
+  "Lines are made during the rest, so you do not hear a delay. Where it has no voice for your language, your phone’s voice speaks.": "تُجهَّز الجمل أثناء الراحة، فلا تسمع أي تأخير. وعندما لا يتوفر صوت للغتك، يتحدث صوت هاتفك.",
+  "Made on your phone. Nothing leaves it. It uses a bit more battery than your phone’s voices.": "يُنشأ على هاتفك. لا شيء يغادره. يستهلك بطارية أكثر قليلًا من أصوات هاتفك.",
 }

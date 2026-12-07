@@ -6275,4 +6275,12 @@ export default {
   "{routine}. Focus on crisp work sets today.": "{routine}. امروز روی ست‌های دقیق تمرکز کن.",
   "New best on {exercise}. Earned with patience.": "رکورد جدید در {exercise}. حاصل صبر و حوصله.",
   "Solid session today. Rest well.": "جلسه خوبی بود امروز. خوب استراحت کن.",
+  "The Natural voice to download, and how to get your phone’s best voices for free.": "صدای Natural برای دانلود، و راه گرفتن بهترین صداهای گوشی به‌صورت رایگان.",
+  "Phone voices": "صداهای گوشی",
+  "Get more voices": "دریافت صداهای بیشتر",
+  "Opens your phone’s speech settings.": "تنظیمات گفتار گوشی را باز می‌کند.",
+  "Natural voice speaks English for now. Other languages keep your phone’s voice.": "صدای طبیعی فعلاً فقط انگلیسی صحبت می‌کند. سایر زبان‌ها با صدای گوشی می‌مانند.",
+  "Your phone’s voice keeps speaking.": "صدای گوشی شما به صحبت ادامه می‌دهد.",
+  "Lines are made during the rest, so you do not hear a delay. Where it has no voice for your language, your phone’s voice speaks.": "جمله‌ها هنگام استراحت آماده می‌شوند، پس تأخیری نمی‌شنوید. جایی که صدایی برای زبان شما ندارد، صدای گوشی صحبت می‌کند.",
+  "Made on your phone. Nothing leaves it. It uses a bit more battery than your phone’s voices.": "در گوشی شما ساخته می‌شود. چیزی از آن خارج نمی‌شود. کمی بیشتر از صداهای گوشی باتری مصرف می‌کند.",
 }

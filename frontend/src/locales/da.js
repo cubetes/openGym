@@ -6249,4 +6249,12 @@ export default {
   "{routine}. Focus on crisp work sets today.": "{routine}. Fokus på skarpe arbejdssæt i dag.",
   "New best on {exercise}. Earned with patience.": "Ny rekord i {exercise}. Opnået med tålmodighed.",
   "Solid session today. Rest well.": "Stærk træning i dag. Hvil godt.",
+  "The Natural voice to download, and how to get your phone’s best voices for free.": "Natural-stemmen til download, og hvordan du får telefonens bedste stemmer gratis.",
+  "Phone voices": "Telefonens stemmer",
+  "Get more voices": "Hent flere stemmer",
+  "Opens your phone’s speech settings.": "Åbner telefonens taleindstillinger.",
+  "Natural voice speaks English for now. Other languages keep your phone’s voice.": "Naturlig stemme taler engelsk indtil videre. Andre sprog bruger telefonens stemme.",
+  "Your phone’s voice keeps speaking.": "Telefonens stemme taler videre.",
+  "Lines are made during the rest, so you do not hear a delay. Where it has no voice for your language, your phone’s voice speaks.": "Sætningerne laves i pausen, så du ikke hører nogen forsinkelse. Hvor den ikke har en stemme til dit sprog, taler telefonens stemme.",
+  "Made on your phone. Nothing leaves it. It uses a bit more battery than your phone’s voices.": "Lavet på din telefon. Intet forlader den. Den bruger lidt mere batteri end telefonens egne stemmer.",
 }

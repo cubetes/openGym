@@ -81,7 +81,10 @@ public class RestAlertPlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesizerDe
     private final class NaturalLine {
         let text: String, voice: String, speed: Double, id: Int
         let apple: (lang: String, rate: Float, pitch: Float, fallback: String, onSilent: Bool)
-        var wav: URL?
+        var segments: [(url: URL, pauseMs: Int)] = []
+        var segIdx = 0
+        var streamDone = false
+        var hasAudio: Bool { !segments.isEmpty }
         var player: AVAudioPlayer?
         var done = false
         /// The sound missed: the Apple voice says it once the line is first in the queue.
@@ -254,27 +257,48 @@ public class RestAlertPlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesizerDe
     /// Main thread: the spoken line written out as samples. `done` runs once, whatever happens.
     private func bakeSpoken(_ line: [String: Any], tone: String?, id: UUID, done: @escaping () -> Void) {
         guard let text = line["text"] as? String, !text.isEmpty else { done(); return }
-        let u = utterance(String(text.prefix(500)), lang: line["lang"] as? String ?? "", rate: Float(number(line["rate"]) ?? 1),
-                          pitch: Float(number(line["pitch"]) ?? 1), voiceId: line["voice"] as? String ?? "")
-        let synth = AVSpeechSynthesizer()
-        baking = synth
-        let queue = DispatchQueue(label: "opengym.restline")
-        var buffers: [AVAudioPCMBuffer] = []
-        var finished = false
-        func finish(_ samples: [Int16]?) {
-            finished = true
-            DispatchQueue.main.async { if self.baking === synth { self.baking = nil } }
-            finishBake(samples, tone: tone, id: id, done: done)
-        }
-        // write() hands over buffers (never plays them, never touches the audio session); an empty one is the end.
-        synth.write(u) { buffer in
-            queue.async {
-                guard !finished else { return }
-                if let pcm = buffer as? AVAudioPCMBuffer, pcm.frameLength > 0 { buffers.append(pcm) } else { finish(RestTone.samples(buffers)) }
+        let voiceId = line["voice"] as? String ?? ""
+        let rate = Float(number(line["rate"]) ?? 1)
+        let clipped = String(text.prefix(500))
+        let bakeApple: () -> Void = { [weak self] in
+            guard let self = self else { done(); return }
+            let appleVoice = voiceId.hasPrefix("natural:") ? (line["fallback"] as? String ?? "") : voiceId
+            let u = self.utterance(clipped, lang: line["lang"] as? String ?? "", rate: rate,
+                                   pitch: Float(self.number(line["pitch"]) ?? 1), voiceId: appleVoice)
+            let synth = AVSpeechSynthesizer()
+            self.baking = synth
+            let queue = DispatchQueue(label: "opengym.restline")
+            var buffers: [AVAudioPCMBuffer] = []
+            var finished = false
+            func finish(_ samples: [Int16]?) {
+                finished = true
+                DispatchQueue.main.async { if self.baking === synth { self.baking = nil } }
+                self.finishBake(samples, tone: tone, id: id, done: done)
             }
+            // write() hands over buffers (never plays them, never touches the audio session); an empty one is the end.
+            synth.write(u) { buffer in
+                queue.async {
+                    guard !finished else { return }
+                    if let pcm = buffer as? AVAudioPCMBuffer, pcm.frameLength > 0 { buffers.append(pcm) } else { finish(RestTone.samples(buffers)) }
+                }
+            }
+            // A synthesizer that never reports the end: the tone-only notification stays.
+            queue.asyncAfter(deadline: .now() + 10) { if !finished { finish(nil) } }
         }
-        // A synthesizer that never reports the end: the tone-only notification stays.
-        queue.asyncAfter(deadline: .now() + 10) { if !finished { finish(nil) } }
+        if voiceId.hasPrefix("natural:"), #available(iOS 16, *) {
+            let raw = String(voiceId.dropFirst("natural:".count))
+            let speed = Double(max(0.5, min(2, rate)))
+            Task {
+                if let url = await NaturalVoiceEngine.shared.renderWithin(text: clipped, voice: raw, speed: speed, seconds: 6.0),
+                   let samples = RestTone.samples(contentsOf: url) {
+                    self.finishBake(samples, tone: tone, id: id, done: done)
+                    return
+                }
+                DispatchQueue.main.async { bakeApple() }
+            }
+            return
+        }
+        bakeApple()
     }
 
     /// Off the main thread: tone, gap and line into one file, then the notification is posted again with it.
@@ -500,7 +524,7 @@ public class RestAlertPlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesizerDe
         }
         if modelLoading {
             // A newer line makes the older ones still waiting for the load out of date: dropped, not covered.
-            for old in naturalQueue where old.wav == nil && !old.speaking && !old.done && !old.fallBack
+            for old in naturalQueue where !old.hasAudio && !old.speaking && !old.done && !old.fallBack
                 && NaturalVoiceMath.windowPassed(age: Date().timeIntervalSince(old.asked), patient: old.patient) {
                 old.done = true
                 endSound(old.id)
@@ -514,14 +538,33 @@ public class RestAlertPlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesizerDe
         line.patient = patient
         naturalQueue.append(line)
         Task {
-            let url = try? await NaturalVoiceEngine.shared.render(text: text, voice: raw, speed: speed)
-            await MainActor.run {
-                guard !line.done, !line.fallBack else { return } // already said by the Apple voice, or hushed: the late sound is dropped
-                if let url = url {
-                    line.wav = url
-                    self.playNext()
-                } else if NaturalVoiceMath.shouldFallBack(waited: 0, hasAudio: false, failed: true) {
-                    self.fallBack(line)
+            do {
+                try await NaturalVoiceEngine.shared.renderStreaming(text: text, voice: raw, speed: speed) { url, pauseMs, isFinal in
+                    await MainActor.run {
+                        guard !line.done, !line.fallBack else { return }
+                        line.segments.append((url: url, pauseMs: pauseMs))
+                        if isFinal { line.streamDone = true }
+                        self.playNext()
+                    }
+                }
+                await MainActor.run {
+                    guard !line.done, !line.fallBack else { return }
+                    line.streamDone = true
+                    if !line.hasAudio && NaturalVoiceMath.shouldFallBack(waited: 0, hasAudio: false, failed: true) {
+                        self.fallBack(line)
+                    } else {
+                        self.playNext()
+                    }
+                }
+            } catch {
+                await MainActor.run {
+                    guard !line.done, !line.fallBack else { return }
+                    if !line.hasAudio && NaturalVoiceMath.shouldFallBack(waited: 0, hasAudio: false, failed: true) {
+                        self.fallBack(line)
+                    } else {
+                        line.streamDone = true
+                        if line.segIdx >= line.segments.count && !line.speaking { self.finish(line) }
+                    }
                 }
             }
         }
@@ -533,7 +576,7 @@ public class RestAlertPlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesizerDe
         DispatchQueue.main.asyncAfter(deadline: .now() + after) {
             guard !line.done, !line.fallBack else { return }
             let ended = self.loadEndedAt.flatMap { $0 > asked ? Date().timeIntervalSince($0) : nil }
-            switch NaturalVoiceMath.coverStep(loading: self.modelLoading, sinceAsked: Date().timeIntervalSince(asked), sinceLoadEnded: ended, hasAudio: line.wav != nil, patient: patient) {
+            switch NaturalVoiceMath.coverStep(loading: self.modelLoading, sinceAsked: Date().timeIntervalSince(asked), sinceLoadEnded: ended, hasAudio: line.hasAudio, patient: patient) {
             case .none: break
             case .cover: self.fallBack(line)
             case .wait(let s): self.checkCover(line, asked: asked, patient: patient, after: s)
@@ -561,16 +604,55 @@ public class RestAlertPlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesizerDe
             notifyListeners("voiceLine", data: ["text": line.text, "levels": [], "ms": 0, "cover": true])
             return
         }
-        guard line.player == nil, let url = line.wav else { return }
-        guard let p = try? AVAudioPlayer(contentsOf: url) else { return fallBack(line) }
+        guard line.player == nil, line.segIdx < line.segments.count else {
+            if line.streamDone && line.segIdx >= line.segments.count { finish(line) }
+            return
+        }
+        let seg = line.segments[line.segIdx]
+        guard let p = try? AVAudioPlayer(contentsOf: seg.url) else {
+            if !line.hasAudio || line.segIdx == 0 { return fallBack(line) }
+            return finishSegment(line, player: nil)
+        }
+        line.speaking = true
         p.delegate = self
         line.player = p
-        guard p.play() else { return fallBack(line) }
+        guard p.play() else {
+            line.speaking = false
+            if line.segIdx == 0 { return fallBack(line) }
+            return finishSegment(line, player: nil)
+        }
         // The screen's orb follows this curve; an unreadable file sends an empty one and the page estimates.
-        let levels = NaturalVoiceMath.loudness(NaturalVoiceMath.pcm16Samples(wav: (try? Data(contentsOf: url)) ?? Data()), rate: 24000)
-        notifyListeners("voiceLine", data: ["text": line.text, "levels": levels, "ms": Int(p.duration * 1000)])
+        let levels = NaturalVoiceMath.loudness(NaturalVoiceMath.pcm16Samples(wav: (try? Data(contentsOf: seg.url)) ?? Data()), rate: 24000)
+        let extraMs = (line.streamDone && line.segIdx == line.segments.count - 1) ? 0 : 1200
+        notifyListeners("voiceLine", data: ["text": line.text, "levels": levels, "ms": Int(p.duration * 1000) + extraMs])
         // The player's delegate can stay silent: let go at the sound's end plus a little.
-        DispatchQueue.main.asyncAfter(deadline: .now() + p.duration + 0.5) { self.finish(line) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + p.duration + 0.5) { self.finishSegment(line, player: p) }
+    }
+
+    private func finishSegment(_ line: NaturalLine, player: AVAudioPlayer?) {
+        guard !line.done else { return }
+        if let player, line.player !== player { return }
+        let pauseMs = line.segIdx < line.segments.count ? line.segments[line.segIdx].pauseMs : 0
+        line.player?.stop()
+        line.player = nil
+        line.speaking = false
+        line.segIdx += 1
+        if line.segIdx < line.segments.count || !line.streamDone {
+            if pauseMs > 0 {
+                pausing = true
+                pauseId += 1
+                let id = pauseId
+                DispatchQueue.main.asyncAfter(deadline: .now() + Double(pauseMs) / 1000) {
+                    guard self.pausing, id == self.pauseId else { return }
+                    self.pausing = false
+                    self.playNext()
+                }
+            } else {
+                playNext()
+            }
+            return
+        }
+        finish(line)
     }
 
     /// A line is over (played, failed, covered or cut off): its sound ends once, and the next one may play.
@@ -578,6 +660,8 @@ public class RestAlertPlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesizerDe
         guard !line.done else { return }
         line.done = true
         line.player?.stop()
+        line.player = nil
+        line.speaking = false
         naturalQueue.removeAll { $0 === line }
         endSound(line.id)
         // A line said right after another waits a beat, so the two do not run together.
@@ -607,7 +691,7 @@ public class RestAlertPlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesizerDe
 
     public func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
         DispatchQueue.main.async {
-            if let line = self.naturalQueue.first(where: { $0.player === player }) { self.finish(line) }
+            if let line = self.naturalQueue.first(where: { $0.player === player }) { self.finishSegment(line, player: player) }
         }
     }
 

@@ -6309,4 +6309,12 @@ export default {
   "{routine}. Focus on crisp work sets today.": "{routine}. 오늘은 집중력 있는 본 세트에 초점을 맞추세요.",
   "New best on {exercise}. Earned with patience.": "{exercise} 개인 최고 기록입니다. 꾸준히 쌓아 올린 결과예요.",
   "Solid session today. Rest well.": "오늘 탄탄한 운동이었습니다. 푹 쉬세요.",
+  "The Natural voice to download, and how to get your phone’s best voices for free.": "다운로드할 수 있는 Natural 음성과 휴대폰의 최고 음성을 무료로 받는 방법.",
+  "Phone voices": "휴대폰 음성",
+  "Get more voices": "더 많은 음성 받기",
+  "Opens your phone’s speech settings.": "휴대폰의 음성 출력 설정을 엽니다.",
+  "Natural voice speaks English for now. Other languages keep your phone’s voice.": "자연스러운 음성은 현재 영어만 지원합니다. 다른 언어는 휴대폰 음성을 사용합니다.",
+  "Your phone’s voice keeps speaking.": "휴대폰 음성이 계속 말합니다.",
+  "Lines are made during the rest, so you do not hear a delay. Where it has no voice for your language, your phone’s voice speaks.": "휴식 중에 문장을 미리 만들어 지연이 없습니다. 해당 언어 음성이 없으면 휴대폰 음성이 말합니다.",
+  "Made on your phone. Nothing leaves it. It uses a bit more battery than your phone’s voices.": "휴대폰에서 생성되며 외부로 전송되지 않습니다. 휴대폰 기본 음성보다 배터리를 조금 더 사용합니다.",
 }

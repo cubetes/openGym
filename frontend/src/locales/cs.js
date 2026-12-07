@@ -6275,4 +6275,12 @@ export default {
   "{routine}. Focus on crisp work sets today.": "{routine}. Dnes se soustřeď na poctivé pracovní série.",
   "New best on {exercise}. Earned with patience.": "Nové maximum u {exercise}. Zasloužené trpělivostí.",
   "Solid session today. Rest well.": "Poctivý trénink dnes. Dobře si odpočiň.",
+  "The Natural voice to download, and how to get your phone’s best voices for free.": "Hlas Natural ke stažení a jak zdarma získat nejlepší hlasy v telefonu.",
+  "Phone voices": "Hlasy telefonu",
+  "Get more voices": "Stáhnout další hlasy",
+  "Opens your phone’s speech settings.": "Otevře nastavení řeči v telefonu.",
+  "Natural voice speaks English for now. Other languages keep your phone’s voice.": "Přirozený hlas zatím mluví anglicky. Ostatní jazyky zůstávají u hlasu telefonu.",
+  "Your phone’s voice keeps speaking.": "Dál mluví hlas telefonu.",
+  "Lines are made during the rest, so you do not hear a delay. Where it has no voice for your language, your phone’s voice speaks.": "Věty se připraví během pauzy, takže neuslyšíš žádné zpoždění. Kde nemá hlas pro tvůj jazyk, mluví hlas telefonu.",
+  "Made on your phone. Nothing leaves it. It uses a bit more battery than your phone’s voices.": "Vytváří se přímo v telefonu. Nic z něj neodchází. Spotřebuje o něco víc baterie než hlasy telefonu.",
 }
