@@ -98,9 +98,9 @@ async function bumpDaily() {
 /* ---------- the API surface coach-api.js dispatches to ---------- */
 
 export async function localStatus() {
-  const d = await loadCoachDevice()
-  if (d.pending && d.pending.expiresAt && d.pending.expiresAt < Date.now()) await saveCoachDevice({ pending: null })
-  return { job, pending: (await loadCoachDevice()).pending || null, cap: await capState(), lastError, last, maxMessageLen: coachLimits(d).maxMessageLen }
+  let d = await loadCoachDevice()
+  if (d.pending && d.pending.expiresAt && d.pending.expiresAt < Date.now()) d = await saveCoachDevice({ pending: null })
+  return { job, pending: d.pending || null, voice: d.voice || null, cap: await capState(), lastError, last, maxMessageLen: coachLimits(d).maxMessageLen }
 }
 
 export const localReview = async (S, note, vitals) => {
@@ -164,10 +164,10 @@ export async function localResolve(body) {
   const d = await loadCoachDevice()
   // As on the server: a decision about another proposal (late, or resent) settles nothing.
   if (!d.pending || (body?.id && d.pending.id !== body.id)) return { ok: true }
-  await saveCoachDevice({ pending: d.pending?.kind === 'ask' || d.pending?.kind === 'adapt' || d.pending?.kind === 'voice' ? waitingProposal(d.pending.prev) : null })
+  await saveCoachDevice({ pending: d.pending?.kind === 'ask' || d.pending?.kind === 'adapt' ? waitingProposal(d.pending.prev) : null })
   return { ok: true }
 }
-export async function localForget() { job = null; lastError = null; await saveCoachDevice({ pending: null, daily: null, reviewedAt: null }); return { ok: true } }
+export async function localForget() { job = null; lastError = null; await saveCoachDevice({ pending: null, voice: null, daily: null, reviewedAt: null }); return { ok: true } }
 
 export async function localDisclosure() {
   const d = await loadCoachDevice()
@@ -247,6 +247,10 @@ async function run(S, kind, opts, d, adapter) {
     vitals: opts.vitals || null, web: useWeb, routines: opts.routines || null,
     lang: getLang()   // what the app shows, which a profile that never picked a language does not store (#303)
   })
+  if (kind === 'voice' && !payload.routine) {
+    await saveCoachDevice({ voice: { id: job.id, outcome: 'failed', errorClass: 'unusable', at: Date.now() } })
+    return
+  }
   const model = d.model || HTTP_PROVIDERS[d.provider].defaultModel
   // What this endpoint and model needed last time (#804), so a gateway that only takes a
   // simpler request is asked that way first instead of paying for the same 400s every launch.
@@ -277,6 +281,10 @@ async function run(S, kind, opts, d, adapter) {
   const had = d.compat && d.compat.provider === d.provider && d.compat.base === base && d.compat.model === used ? d.compat.steps : null
   if (JSON.stringify(steps || null) !== JSON.stringify(had || null)) await saveCoachDevice({ compat: steps ? { provider: d.provider, base, model: used, steps } : null })
   if (!attempt.ok) {
+    if (kind === 'voice') {
+      await saveCoachDevice({ voice: { id: job.id, outcome: 'failed', errorClass: attempt.errorClass, at: Date.now() } })
+      return
+    }
     // There is no admin card on a phone, so the reason has to reach the person holding it:
     // the provider's own words for a refusal, the validator's for an answer that did not fit.
     const detail = attempt.detail || (Array.isArray(attempt.errors) && attempt.errors.length
@@ -297,13 +305,17 @@ async function run(S, kind, opts, d, adapter) {
     if (notify) notify({ kind: 'nochange', reading: attempt.reading, scheduled: !!opts.scheduled })
     return
   }
+  if (kind === 'voice') {
+    await saveCoachDevice({ voice: { id: job.id, outcome: 'ready', createdAt: Date.now(), ...attempt.result } })
+    return
+  }
   // A question whose answer is a plan or a change-set (core/ask-actions.js) waits as that kind.
   const as = attempt.kind || kind
   const pending = {
     id: job.id, kind: as, createdAt: Date.now(), expiresAt: Date.now() + PENDING_DAYS * 86400000,
     planHash: planHash(S), iteration: opts.iteration || 1,
     ...(kind === 'debrief' ? { workout: workoutMetaOf(S, opts.workoutId) } : {}),
-    ...(as === 'ask' || as === 'adapt' || as === 'voice' ? { prev: waitingProposal((await loadCoachDevice()).pending) } : {}),
+    ...(as === 'ask' || as === 'adapt' ? { prev: waitingProposal((await loadCoachDevice()).pending) } : {}),
     ...(as !== kind ? { from: kind } : {}),
     ...(kind === 'adapt' ? { activeId: opts.activeId || null, focus: payload.focus } : {}),
     ...attempt.result
