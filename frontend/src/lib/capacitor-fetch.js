@@ -20,7 +20,7 @@ export async function nativeFetch(url, init = {}) {
   if (!cap || !cap.Capacitor || !cap.Capacitor.isNativePlatform()) return fetch(url, init)
   // Past the WebView, so the page's own wrappers never see it: Settings → Network log (lib/net-log.js).
   const method = init.method || 'GET'
-  const reqId = logRequest(url, { method, via: 'native' })
+  const reqId = logRequest(url, { method, via: 'native', track: true })
   const addr = addressOf(url)
   const target = addr ? `${addr.host}${addr.path}` : 'local'
   const t0 = Date.now()
