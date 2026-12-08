@@ -6388,4 +6388,6 @@ export default {
   "Stopped. Saved lines for {0} routines.": "Gestoppt. Sätze für {0} Pläne gespeichert.",
   "Turning on the Coach also unlocks custom spoken lines in Voice settings.": "Mit aktiviertem Coach stehen dir in den Spracheinstellungen auch eigene Sprachsätze offen.",
   "Writing {0} of {1} ({2}) · {3}s": "Schreibe {0} von {1} ({2}) · {3} s",
+  "Active model": "Aktives Modell",
+  "Change model": "Modell wechseln",
 }

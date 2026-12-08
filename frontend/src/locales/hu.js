@@ -6371,4 +6371,6 @@ export default {
   "Stopped. Saved lines for {0} routines.": "Leállítva. {0} terv mondatai mentve.",
   "Turning on the Coach also unlocks custom spoken lines in Voice settings.": "Az edző bekapcsolása a Hang beállításaiban is elérhetővé teszi az egyéni mondatokat.",
   "Writing {0} of {1} ({2}) · {3}s": "Írás: {0} / {1} ({2}) · {3} mp",
+  "Active model": "Aktív modell",
+  "Change model": "Modell váltása",
 }

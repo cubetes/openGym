@@ -6364,4 +6364,6 @@ export default {
   "Stopped. Saved lines for {0} routines.": {"one":"Sustabdyta. Išsaugotos {0} programos frazės.","few":"Sustabdyta. Išsaugotos {0} programų frazės.","many":"Sustabdyta. Išsaugotos {0} programų frazės.","other":"Sustabdyta. Išsaugotos {0} programų frazės."},
   "Turning on the Coach also unlocks custom spoken lines in Voice settings.": "Įjungus trenerį balso nustatymuose atrakinamos ir asmeninės balso frazės.",
   "Writing {0} of {1} ({2}) · {3}s": "Rašoma {0} iš {1} ({2}) · {3} s",
+  "Active model": "Aktyvus modelis",
+  "Change model": "Keisti modelį",
 }

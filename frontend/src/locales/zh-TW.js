@@ -6361,4 +6361,6 @@ export default {
   "Stopped. Saved lines for {0} routines.": "已停止。已儲存 {0} 個課表的台詞。",
   "Turning on the Coach also unlocks custom spoken lines in Voice settings.": "啟用教練也會在語音設定中解鎖專屬語音台詞。",
   "Writing {0} of {1} ({2}) · {3}s": "正在產生 {0}/{1} ({2}) · {3}秒",
+  "Active model": "目前模型",
+  "Change model": "更換模型",
 }

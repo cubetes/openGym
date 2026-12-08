@@ -6300,4 +6300,6 @@ export default {
   "Stopped. Saved lines for {0} routines.": "停止しました。{0}件のルーティンのセリフを保存しました。",
   "Turning on the Coach also unlocks custom spoken lines in Voice settings.": "コーチを有効にすると、音声設定で専用の音声セリフも使えるようになります。",
   "Writing {0} of {1} ({2}) · {3}s": "作成中 {0}/{1} ({2}) · {3}秒",
+  "Active model": "使用中のモデル",
+  "Change model": "モデルを変更",
 }

@@ -6368,4 +6368,6 @@ export default {
   "Stopped. Saved lines for {0} routines.": "중지됨. 루틴 {0}개의 멘트를 저장했습니다.",
   "Turning on the Coach also unlocks custom spoken lines in Voice settings.": "코치를 켜면 음성 설정의 맞춤 음성 멘트도 사용할 수 있습니다.",
   "Writing {0} of {1} ({2}) · {3}s": "작성 중 {0}/{1} ({2}) · {3}초",
+  "Active model": "사용 중인 모델",
+  "Change model": "모델 변경",
 }

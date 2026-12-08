@@ -6368,4 +6368,6 @@ export default {
   "Stopped. Saved lines for {0} routines.": "已停止。已保存 {0} 个计划的台词。",
   "Turning on the Coach also unlocks custom spoken lines in Voice settings.": "启用教练还会在语音设置中解锁专属语音台词。",
   "Writing {0} of {1} ({2}) · {3}s": "正在生成 {0}/{1} ({2}) · {3}秒",
+  "Active model": "当前模型",
+  "Change model": "更换模型",
 }

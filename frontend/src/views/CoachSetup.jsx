@@ -9,7 +9,7 @@
 // imports from the Coach core are the provider table and the five category names — the
 // catalogue, the prompts and the validator arrive through one dynamic import, behind a
 // progress line that reports real steps rather than a pretend byte counter.
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
@@ -77,6 +77,7 @@ export default function CoachSetup() {
   const [orCode, setOrCode] = useState('')
   const [step, setStep] = useState(-1)                     // -1 idle, 0..2 running, 3 done
   const [busy, setBusy] = useState(false)
+  const modelRef = useRef(null)
   // The three dials the server's admin card has and the phone never did (issue #527). Read from
   // the device file as clamped, effective values; kept in local state so a number can be typed
   // freely and is only clamped and saved when the field is left.
@@ -86,8 +87,14 @@ export default function CoachSetup() {
   useEffect(() => { getApiKey().then(k => setHasKey(!!k)) }, [])
   // Ask the paired server afresh: the admin may have switched the Coach on since this phone booted.
   useEffect(() => { if (user) refreshConfig() }, [user])
-  useEffect(() => { setModels(null); setPrices(null); setModel(coachLocal?.provider === provider ? (coachLocal?.model || '') : '') }, [provider])
   useEffect(() => { setLimits(coachLimits(coachLocal)) }, [coachLocal])
+
+  const selectProvider = next => {
+    setProvider(next)
+    setModels(null)
+    setPrices(null)
+    setModel(coachLocal?.provider === next ? (coachLocal?.model || '') : '')
+  }
 
   const editLimit = (k, raw) => setLimits(l => ({ ...l, [k]: raw }))
   const commitLimit = k => {
@@ -109,27 +116,33 @@ export default function CoachSetup() {
 
   // The lazy load, and the reachability check, as three real steps.
   // `typed`: a key just pasted, tested before React has the state for it (the Gemini flow).
-  const prepare = async (typed) => {
+  const prepare = async (typed, opts = {}) => {
     const fresh = typeof typed === 'string' ? typed : key
-    const v = validateBaseUrl(meta.baseUrl ? baseUrl : '')
+    const p = opts.provider || provider
+    const pMeta = HTTP_PROVIDERS[p] || {}
+    const pBase = opts.baseUrl !== undefined ? opts.baseUrl : (opts.provider ? '' : baseUrl)
+    const v = validateBaseUrl(pMeta.baseUrl ? pBase : '')
     if (!v.ok) return toast(v.error)
     // An empty field passes the validator on purpose: for a provider with a fixed endpoint,
     // empty means the default. This one has no default, so empty is nowhere to call.
-    if (meta.baseUrl && !meta.defaultBase && !v.value) return toast(t('Enter the endpoint URL'))
+    if (pMeta.baseUrl && !pMeta.defaultBase && !v.value) return toast(t('Enter the endpoint URL'))
     if (v.value && !phoneMayCall(v.value)) return toast(cleartextRefused())
-    if (!meta.keyOptional && !fresh.trim() && !hasKey) return toast(t('Enter your API key'))
+    const k = fresh.trim() || await getApiKey()
+    if (!pMeta.keyOptional && !k) return toast(t('Enter your API key'))
     setBusy(true); setStep(0)
     try {
       const local = await import('../lib/coach-local.js')
       setStep(1)
-      const k = fresh.trim() || await getApiKey()
-      const r = await local.localModels({ provider, baseUrl: v.value }, k)
+      const r = await local.localModels({ provider: p, baseUrl: v.value }, k)
       if (!r.ok) { setStep(-1); toast(t('Could not reach the provider: {0}', r.error)); return }
       setModels(r.models)
       setPrices(r.prices || null)
 
       setStep(2)
-      if (!model && meta.defaultModel && r.models.includes(meta.defaultModel)) setModel(meta.defaultModel)
+      const curModel = opts.model !== undefined ? opts.model : model
+      if (!curModel && pMeta.defaultModel && r.models.includes(pMeta.defaultModel)) setModel(pMeta.defaultModel)
+      else if (opts.model !== undefined) setModel(opts.model)
+      if (opts.scroll) setTimeout(() => modelRef.current?.scrollIntoView?.({ block: 'center' }), 0)
     } catch (e) {
       setStep(-1); toast(e.message || t('Could not connect'))
     } finally { setBusy(false) }
@@ -166,7 +179,7 @@ export default function CoachSetup() {
     setKey(v)
     const other = providerOfKey(v)
     if (other && other !== provider && HTTP_PROVIDERS[other]) {
-      setProvider(other)
+      selectProvider(other)
       setCard(cardFor(other))
       toast(t('That looks like a {0} key, so I switched to {0}.', HTTP_PROVIDERS[other].label))
       return
@@ -181,7 +194,7 @@ export default function CoachSetup() {
     if (!v.trim()) return toast(t('Nothing to paste. Copy the key first, then try again.'))
     onKey(v.trim())
   }
-  const pick = c => { setCard(c.id); setProvider(c.provider); setFound(null); setOrSession(null) }
+  const pick = c => { setCard(c.id); selectProvider(c.provider); setFound(null); setOrSession(null) }
 
   // A key from OpenRouter's own sign-in goes where a pasted one would, then the models are listed.
   const gotOpenRouterKey = async k => {
@@ -238,6 +251,18 @@ export default function CoachSetup() {
   const current = coachLocal?.mode === 'server' ? t('Runs on your openGym server')
     : coachLocal?.mode === 'byok' ? t('Runs on this phone with your own API key')
     : t('Off. Choose how the Coach should run.')
+  const activeProvider = coachLocal?.mode === 'byok' ? HTTP_PROVIDERS[coachLocal.provider] : null
+  const activeModel = coachLocal?.mode === 'byok' ? (coachLocal.model || activeProvider?.defaultModel || t('Default')) : ''
+  const changeModel = () => {
+    const p = coachLocal?.provider || provider
+    const b = coachLocal?.baseUrl || ''
+    const m = coachLocal?.model || ''
+    setChoice('byok')
+    setCard(cardFor(p))
+    setProvider(p)
+    setBaseUrl(b)
+    prepare('', { provider: p, baseUrl: b, model: m, scroll: true })
+  }
 
   return <div className="narrow">
     <div className="hdr">
@@ -259,6 +284,13 @@ export default function CoachSetup() {
         accessory="chevron" onClick={() => setChoice('byok')} />
     </Section>
 
+    {coachLocal?.mode === 'byok' && <Section title={t('Active model')}>
+      <Row icon="sparkles" iconTint="var(--acc)" title={t('Model')}
+        subtitle={`${activeProvider?.label || coachLocal.provider} · ${activeModel}`}>
+        <Button size="sm" variant="tinted" disabled={busy} onClick={changeModel}>{t('Change')}</Button>
+      </Row>
+    </Section>}
+
     {choice === 'server' && !serverHasCoach && <div className="card">
       <div className="muted small">{t('Your server has no Coach enabled. Ask its admin, or bring your own key below.')}</div>
     </div>}
@@ -274,7 +306,7 @@ export default function CoachSetup() {
         </div>
         <div className="row" style={{ flexWrap: 'wrap', gap: 7, padding: '4px 12px 10px' }}>
           {HTTP_PROVIDER_IDS.filter(id => !CARDS.some(c => c.provider === id && c.id !== 'local')).map(id => <button key={id} className={'chip' + (id === provider && !card ? ' on' : '')} disabled={busy}
-            onClick={() => { setCard(null); setProvider(id); setFound(null) }}>{HTTP_PROVIDERS[id].label}</button>)}
+            onClick={() => { setCard(null); selectProvider(id); setFound(null) }}>{HTTP_PROVIDERS[id].label}</button>)}
         </div>
       </Section>
 
@@ -338,13 +370,20 @@ export default function CoachSetup() {
 
       {models && step === 2 && <div className="cs-ok" role="status"><Icon name="checkCircle" /> {tn('It works! {0} model to pick from.', 'It works! {0} models to pick from.', models.length)}</div>}
 
-      {models && <Section title={t('Model')}>
+      {models && <div ref={modelRef}><Section title={t('Model')}>
         <div style={{ padding: '8px 12px' }}>
           <select className="input" value={model} disabled={busy} onChange={e => setModel(e.target.value)} style={{ width: '100%' }}>
             <option value="">{meta.defaultModel ? `(${meta.defaultModel})` : t('Pick a model')}</option>
             {models.map(m => { const tier = tierOf(m, prices); return <option key={m} value={m}>{tier ? `${m}  ·  ${tier}` : m}</option> })}
           </select>
         </div>
+      </Section></div>}
+
+      {!models && coachLocal?.mode === 'byok' && coachLocal.provider === provider && <Section title={t('Model')}>
+        <Row icon="sparkles" iconTint="var(--acc)" title={coachLocal.model || meta.defaultModel || t('Default')}
+          subtitle={meta.label}>
+          <Button size="sm" variant="tinted" disabled={busy} onClick={() => prepare()}>{t('Change model')}</Button>
+        </Row>
       </Section>}
 
       {/* The server's admin card, for the person who owns this phone: in BYOK mode there is no

@@ -470,4 +470,22 @@ describe('CoachSetup — turning it off', () => {
     expect(chip('OpenAI API').classList.contains('on')).toBe(true)
     expect(field('password').getAttribute('placeholder')).toBe('sk-…')
   })
+
+  it('shows the active model upfront and lets the user switch models in one tap using the saved key', async () => {
+    vi.mocked(getApiKey).mockResolvedValue('sk-gemini-saved')
+    mocks.coachLocal = { mode: 'byok', provider: 'gemini', model: 'gemini-3.8-flash' }
+    await mount()
+    expect(host.textContent).toContain('Active model')
+    expect(host.textContent).toContain('Google Gemini · gemini-3.8-flash')
+    expect(localModels).not.toHaveBeenCalled()
+
+    vi.mocked(localModels).mockResolvedValue({ ok: true, models: ['gemini-3.8-flash', 'gemini-2.5-flash'] })
+    await click(btn('Change')); await settle()
+    expect(localModels).toHaveBeenCalledWith({ provider: 'gemini', baseUrl: null }, 'sk-gemini-saved')
+    expect(host.querySelector('select').value).toBe('gemini-3.8-flash')
+    pickModel('gemini-2.5-flash')
+    await click(btn('Save and use the Coach')); await settle()
+    expect(mocks.setCoachLocal).toHaveBeenCalledWith({ mode: 'byok', provider: 'gemini', model: 'gemini-2.5-flash', baseUrl: null })
+    expect(setApiKey).not.toHaveBeenCalled()
+  })
 })

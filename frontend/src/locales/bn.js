@@ -6447,4 +6447,6 @@ export default {
   "Stopped. Saved lines for {0} routines.": "থামানো হয়েছে। {0}টি রুটিনের লাইন সংরক্ষিত হয়েছে।",
   "Turning on the Coach also unlocks custom spoken lines in Voice settings.": "কোচ চালু করলে ভয়েস সেটিংসে কাস্টম কথা বলার সুবিধাও চালু হয়।",
   "Writing {0} of {1} ({2}) · {3}s": "লেখা হচ্ছে {0}/{1} ({2}) · {3}সে",
+  "Active model": "সক্রিয় মডেল",
+  "Change model": "মডেল পরিবর্তন করুন",
 }

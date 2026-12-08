@@ -6334,4 +6334,6 @@ export default {
   "Stopped. Saved lines for {0} routines.": "Đã dừng. Đã lưu câu nói cho {0} lịch tập.",
   "Turning on the Coach also unlocks custom spoken lines in Voice settings.": "Bật Huấn luyện viên cũng mở khóa câu nói riêng trong Cài đặt giọng nói.",
   "Writing {0} of {1} ({2}) · {3}s": "Đang viết {0}/{1} ({2}) · {3}s",
+  "Active model": "Mô hình đang dùng",
+  "Change model": "Đổi mô hình",
 };

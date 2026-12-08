@@ -6308,4 +6308,6 @@ export default {
   "Stopped. Saved lines for {0} routines.": "Stoppet. Gemte linjer for {0} programmer.",
   "Turning on the Coach also unlocks custom spoken lines in Voice settings.": "Når du slår træneren til, får du også tilpassede stemmelinjer i stemmeindstillingerne.",
   "Writing {0} of {1} ({2}) · {3}s": "Skriver {0} af {1} ({2}) · {3}s",
+  "Active model": "Aktiv model",
+  "Change model": "Skift model",
 }

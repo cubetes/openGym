@@ -6334,4 +6334,6 @@ export default {
   "Stopped. Saved lines for {0} routines.": {"one":"Zastaveno. Uloženy hlášky pro {0} plán.","few":"Zastaveno. Uloženy hlášky pro {0} plány.","many":"Zastaveno. Uloženy hlášky pro {0} plánů.","other":"Zastaveno. Uloženy hlášky pro {0} plánů."},
   "Turning on the Coach also unlocks custom spoken lines in Voice settings.": "Zapnutím trenéra také odemknete vlastní hlasové hlášky v nastavení hlasu.",
   "Writing {0} of {1} ({2}) · {3}s": "Píše se {0} z {1} ({2}) · {3} s",
+  "Active model": "Aktivní model",
+  "Change model": "Změnit model",
 }
