@@ -314,9 +314,12 @@ function NaturalGroup({ ios, nat, cur, pick, tile, rowCls, fresh, wait }) {
 }
 
 /** Integrated hero slider for Volume, Speed, or Pitch. */
-function HeroSlider({ title, value, min, max, fmt, onChange, onEnd }) {
+function HeroSlider({ icon, title, value, min, max, fmt, onChange, onEnd }) {
   return <div className="vhero-sld" data-find={title}>
-    <div className="vhero-sld-h"><span>{title}</span><span className="vhero-sld-v">{fmt(value)}</span></div>
+    <div className="vhero-sld-h">
+      <span className="vhero-sld-t">{icon && <Icon name={icon} aria-hidden="true" />}<span>{title}</span></span>
+      <span className="vhero-sld-v">{fmt(value)}</span>
+    </div>
     <Slider value={value} min={min} max={max} step={0.05} ariaLabel={title} ariaValueText={fmt(value)}
       onChange={onChange} onEnd={onEnd} />
   </div>
@@ -540,13 +543,13 @@ function VoiceHero({ vs, cur, openList, firstRoutine }) {
     <div className="vhero-wave" aria-hidden="true">{WAVE.map((st, i) => <i key={i} style={st} />)}</div>
     <Button variant="primary" className="vhero-try" icon="play" data-find={t('Try it')} onClick={tryIt}>{lit ? t('Playing') : tryLabel}</Button>
     <div className="vhero-slds">
-      <HeroSlider title={t('Volume')} value={speechVolumeNum(S)} min={SPEECH_VOL_MIN} max={SPEECH_VOL_MAX}
+      <HeroSlider icon="speaker" title={t('Volume')} value={speechVolumeNum(S)} min={SPEECH_VOL_MIN} max={SPEECH_VOL_MAX}
         fmt={v => `${Math.round(v * 100)}%`}
         onChange={v => update(s => { setSpeechVolume(s, v) })} onEnd={() => sayIt(sampleCue(S_().unit))} />
-      <HeroSlider title={t('Speed')} value={speechRateNum(S)} min={SPEECH_MIN} max={SPEECH_MAX}
+      <HeroSlider icon="gauge" title={t('Speed')} value={speechRateNum(S)} min={SPEECH_MIN} max={SPEECH_MAX}
         fmt={fmtX}
         onChange={v => update(s => { setSpeechRate(s, v) })} onEnd={() => sayIt(sampleCue(S_().unit))} />
-      {!hidePitch && <HeroSlider title={t('Pitch')} value={speechPitchNum(S)} min={SPEECH_MIN} max={SPEECH_MAX}
+      {!hidePitch && <HeroSlider icon="chartLine" title={t('Pitch')} value={speechPitchNum(S)} min={SPEECH_MIN} max={SPEECH_MAX}
         fmt={fmtX}
         onChange={v => update(s => { setSpeechPitch(s, v) })} onEnd={() => sayIt(sampleCue(S_().unit))} />}
     </div>
@@ -577,7 +580,7 @@ function StyleCard({ S, style, pickStyle }) {
       })}
     </div>
     <div className="sect-b vs-clips-card">
-      <Row icon="mic" iconTint="var(--orange)" title={t('Custom clips & lines')}
+      <Row icon="mic" iconTint="var(--pink)" title={t('Custom clips & lines')}
         find={[t('Custom clips & lines'), ...MOMENTS.map(m => t(MOMENT_COPY[m]))].join('|')}
         subtitle={t('Record your voice or pick an audio file for any moment.')}
         value={clipsVal} accessory="chevron" onClick={customClipsSheet} />
@@ -653,12 +656,12 @@ export default function VoiceSettings({ openList }) {
             <span className="lrow-s">{t(LEVEL_COPY[level][1])}</span>
           </span>
           <Segmented
-            options={[{ value: 'end', label: t('Minimal') }, { value: 'rest', label: t('Next set') }, { value: 'every', label: t('Trainer') }]}
+            options={[{ value: 'end', icon: 'bell', label: t('Minimal') }, { value: 'rest', icon: 'play', label: t('Next set') }, { value: 'every', icon: 'sparkles', label: t('Trainer') }]}
             value={level}
             onChange={v => update(s => { s.cueLevel = v })} />
         </div>
         {level === 'every' && style !== 'own' && coachAvail && (
-          <Row key={coachRev} icon="sparkles" iconTint="var(--teal)" title={t('Lines from your Coach')} subtitle={coachSub}>
+          <Row key={coachRev} icon="sparkles" iconTint="var(--teal)" title={t('Lines from your Coach')} subtitle={coachSub} className="vs-coach-row">
             <span className="vs-coach-ctrl">
               {coachVoiceOn(S) && routinesWithEx.length > 0 && (
                 <Button size="sm" variant="tinted" disabled={coachBusy} onClick={runCoachRefresh}>{t('Refresh')}</Button>

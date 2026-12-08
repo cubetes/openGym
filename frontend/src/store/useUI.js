@@ -7,7 +7,8 @@ import { api } from '../lib/api.js'
 import { t } from '../lib/i18n.js'
 import { deviceId } from '../lib/push.js'
 import { MOBILE, onAppActive } from '../lib/mobile.js'
-import { onVoiceLine, onVoiceLoading, armRestAlert, bindNativeRest, disarmRestAlert, holdRestAlert, toneNative, setLockedAudioNative } from '../lib/rest-alert.js'
+import { onVoiceLine, onVoiceLoading, armRestAlert, bindNativeRest, disarmRestAlert, holdRestAlert, toneNative } from '../lib/rest-alert.js'
+import * as restAlert from '../lib/rest-alert.js'
 import { useStore } from './useStore.js'
 import { REST_MAX } from '../lib/duration.js'
 import { accentValue } from '../lib/accent.js'
@@ -923,7 +924,7 @@ const syncLockedAudio = () => {
   const st = useStore.getState?.()
   const S = st?.S
   const active = !!(S?.active && !st?.tourSandbox && S?.spokenCues === true && lockedVoiceOn(S) && S?.active?.voiceMuted !== true)
-  setLockedAudioNative(active)
+  if ('setLockedAudioNative' in restAlert) restAlert.setLockedAudioNative(active)
 }
 
 // The phone's voice list for the automatic voice (#1390): at load, and again whenever the app

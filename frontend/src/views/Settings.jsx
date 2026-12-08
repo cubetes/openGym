@@ -39,7 +39,7 @@ import { CheckinReminderRow } from '../components/CheckinReminder.jsx'
 import { scheduleModeOf, chooseFixedWeek, chooseRotation } from '../lib/rotation.js'
 import { queueOf } from '../lib/queue.js'
 import { weekTargetOf } from '../lib/week-left.js'
-import { speak, speechSupported, voiceOpts, voiceState, onVoices, pickedVoice } from '../lib/speech.js'
+import { speak, hush, speechSupported, voiceOpts, voiceState, onVoices, pickedVoice } from '../lib/speech.js'
 import { onNatural } from '../lib/natural-voice.js'
 import VoiceSettings, { VoiceList, voiceRowValue } from '../components/VoiceSettings.jsx'
 import { bandsSheet } from '../components/Bands.jsx'
@@ -876,7 +876,11 @@ export default function Settings({ page = null, find = null, via = null, entryKe
           }) },
         ],
       })
-      const REST_PRESET_LABEL = { strength: 'Strength', hypertrophy: 'Hypertrophy', conditioning: 'Conditioning' }
+      const REST_FOCUS = {
+        strength: { label: 'Strength', icon: 'barbell', tint: 'var(--orange)' },
+        hypertrophy: { label: 'Hypertrophy', icon: 'bicep', tint: 'var(--pink)' },
+        conditioning: { label: 'Conditioning', icon: 'heart', tint: 'var(--teal)' },
+      }
       const level = cueLevelOf(S)
       const styleTitle = t(STYLE_COPY[cueStyleOf(S)][0])
       const speechNote = MOBILE && (ios || iPhone)
@@ -888,8 +892,17 @@ export default function Settings({ page = null, find = null, via = null, entryKe
         <Section title={t('Rest timer')} footer={t('Each exercise can have its own rest too. Set it in the exercise settings of a routine.')}>
           <div className="rest-intent" role="group" aria-label={t('Training focus')}>
             {REST_PRESET_IDS.map(id => <button key={id} type="button" className={'ri-pill' + (preset === id ? ' on' : '')}
-              aria-pressed={preset === id} onClick={() => update(s => { applyRestPreset(s, id) })}>{t(REST_PRESET_LABEL[id])}</button>)}
-            <button type="button" className={'ri-pill' + (preset === 'custom' ? ' on' : '')} aria-pressed={preset === 'custom'} onClick={openRestWheel}>{t('Custom')}</button>
+              style={{ '--c': REST_FOCUS[id].tint }}
+              aria-pressed={preset === id} onClick={() => update(s => { applyRestPreset(s, id) })}>
+              <Icon name={REST_FOCUS[id].icon} aria-hidden="true" />
+              <span>{t(REST_FOCUS[id].label)}</span>
+            </button>)}
+            <button type="button" className={'ri-pill' + (preset === 'custom' ? ' on' : '')}
+              style={{ '--c': 'var(--indigo)' }}
+              aria-pressed={preset === 'custom'} onClick={openRestWheel}>
+              <Icon name="slider" aria-hidden="true" />
+              <span>{t('Custom')}</span>
+            </button>
           </div>
           <button type="button" className="lrow tap rest-dial-row" data-find={t('Rest timer')} onClick={openRestWheel}>
             <span className="lrow-i" style={{ '--tint': 'var(--orange)' }}><Icon name="timer" /></span>
@@ -903,13 +916,15 @@ export default function Settings({ page = null, find = null, via = null, entryKe
           <div className="rest-chips" role="group" aria-label={t('Quick picks')}>
             {REST_CHIPS.map(sec => <button key={sec} type="button" className={'rc-chip' + (S.restSec === sec ? ' on' : '')}
               aria-pressed={S.restSec === sec} onClick={() => update(s => { s.restSec = sec })}>{fmtRest(sec)}</button>)}
-            <button type="button" className={'rc-chip' + (S.restSec > 0 && !REST_CHIPS.includes(S.restSec) ? ' on' : '')} onClick={openRestWheel}>{t('Wheel…')}</button>
+            <button type="button" className={'rc-chip more' + (S.restSec > 0 && !REST_CHIPS.includes(S.restSec) ? ' on' : '')} onClick={openRestWheel}>
+              <Icon name="gauge" aria-hidden="true" /><span>{t('Wheel…')}</span>
+            </button>
           </div>
-          <Row icon="barbell" iconTint="var(--orange)" title={t('Compound lifts')}
+          <Row icon="barbell" iconTint="var(--indigo)" title={t('Compound lifts')}
             subtitle={t('Squats, benches, deadlifts, rows, overhead presses')} accessory="chevron"
             value={comp === null ? t('Like the work sets') : comp === 0 ? t('No timer') : fmtRest(comp)}
             onClick={openCompSheet} />
-          <Row icon="timer" iconTint="var(--orange)" title={t('Before rest ends')}>
+          <Row className="rest-warn-row" icon="bell" iconTint="var(--yellow)" title={t('Before rest ends')}>
             <Segmented className="seg-inline"
               options={[{ value: 0, label: t('Off') }, { value: 10, label: t('{0} s', 10) }, { value: 30, label: t('{0} s', 30) }]}
               value={warnSec} onChange={v => update(s => { if (v === 10) delete s.restWarnSec; else s.restWarnSec = v })} />
@@ -922,22 +937,13 @@ export default function Settings({ page = null, find = null, via = null, entryKe
         <div className="alert-grid">
           {tiles.map(({ key, ...tile }, i) => <AlertTile key={key} {...tile} wide={tiles.length % 2 === 1 && i === tiles.length - 1} />)}
         </div>
-        {speech && cuesOn && <div className="vdock">
-          <div className="vdock-top">
-            <div className="vdock-meta">
-              <span className="vdock-k">{t('Active voice')}</span>
-              <span className="vdock-v">{voiceValue} · {styleTitle}</span>
-            </div>
-            <Button size="sm" variant="tinted" icon="play" onClick={() => speak(sampleLine(S) || sampleCue(S.unit), { ...voiceOpts(S), patient: true })}>{t('Try')}</Button>
-          </div>
-          <Segmented className="vdock-seg"
-            options={[{ value: 'end', label: t('Minimal') }, { value: 'rest', label: t('Next set') }, { value: 'every', label: t('Trainer') }]}
-            value={level} onChange={v => update(s => { s.cueLevel = v })} />
-          <button type="button" className="vdock-go" onClick={() => nav('/settings/voice')}>
-            <span>{t('Voice studio')}</span>
-            <span className="vdock-go-v">{t('Customize')}<Icon name="chevronRight" /></span>
-          </button>
-        </div>}
+        {speech && cuesOn && <VoiceDock
+          voiceValue={voiceValue}
+          styleTitle={styleTitle}
+          level={level}
+          onLevel={v => update(s => { s.cueLevel = v })}
+          onTry={() => speak(sampleLine(S) || sampleCue(S.unit), { ...voiceOpts(S), patient: true })}
+          onOpen={() => nav('/settings/voice')} />}
         <div className="alert-foot">
           {speech ? <>
             <p className="sect-f">{t('Says your next set, “10 seconds” and “Rest is over”, and counts holds down.')}</p>
@@ -1688,6 +1694,46 @@ export function RestSoundSheet({ close }) {
   </>
 }
 const restSoundSheet = () => useUI.getState().openSheet(close => <RestSoundSheet close={close} />)
+
+function VoiceDock({ voiceValue, styleTitle, level, onLevel, onTry, onOpen }) {
+  const [playing, setPlaying] = useState(false)
+  const tm = useRef(0)
+  useEffect(() => () => clearTimeout(tm.current), [])
+  const tapTry = () => {
+    clearTimeout(tm.current)
+    if (playing) { hush(); setPlaying(false); return }
+    onTry()
+    setPlaying(true)
+    tm.current = setTimeout(() => setPlaying(false), 2200)
+  }
+  return <div className={'vdock' + (playing ? ' play' : '')}>
+    <div className="vdock-top">
+      <div className="vdock-lead">
+        <span className="vdock-ico" aria-hidden="true"><Icon name="speaker" /></span>
+        <div className="vdock-meta">
+          <span className="vdock-k">{t('Active voice')}</span>
+          <span className="vdock-v">{voiceValue}</span>
+        </div>
+      </div>
+      <Button size="sm" variant="tinted" icon={playing ? 'pause' : 'play'} onClick={tapTry}>{playing ? t('Playing') : t('Try')}</Button>
+    </div>
+    <Segmented className="vdock-seg"
+      options={[
+        { value: 'end', icon: 'bell', label: t('Minimal') },
+        { value: 'rest', icon: 'play', label: t('Next set') },
+        { value: 'every', icon: 'sparkles', label: t('Trainer') },
+      ]}
+      value={level} onChange={onLevel} />
+    <button type="button" className="vdock-go" onClick={onOpen}>
+      <span>{t('Voice studio')}</span>
+      <span className="vdock-go-v">
+        <span className="vdock-badge">{styleTitle}</span>
+        <span className="vdock-sub">{t('Customize')}</span>
+        <Icon name="chevronRight" />
+      </span>
+    </button>
+  </div>
+}
 
 function MoreRestTimersSheet({ close }) {
   const S = useStore(s => s.S)
