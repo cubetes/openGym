@@ -37,6 +37,7 @@ import { todayISO } from './format.js'
 import { t, getLang } from './i18n.js'
 import { devLog } from './dev-log.js'
 import { redactNetError } from './net-log.js'
+import { routineVoiceHash } from '../../../api/coach/core/voice-hash.js'
 
 export const ADAPTERS = { anthropic, openai, gemini, minimax, openrouter, compatible }
 // Ten minutes for a cloud API: a thinking model can take several before its last word, and the
@@ -290,12 +291,8 @@ async function run(S, kind, opts, d, adapter, curJob, ctl) {
   // Web research on a chat question, with a provider that can search and the person's switch on.
   const useWeb = kind === 'ask' && !!HTTP_PROVIDERS[d.provider]?.web && S.coach?.web === true
   const payload = payloadLib.build(S, {
-<<<<<<< HEAD
-    handle: await handle(), kind, intake: opts.intake, note: opts.note, refine: opts.refine, previous: opts.previous, workoutId: opts.workoutId, today: opts.today, focus: opts.focus,
-    routineId: opts.routineId, voiceStyle: opts.voiceStyle,
-=======
     handle: h, kind, intake: opts.intake, note: opts.note, refine: opts.refine, previous: opts.previous, workoutId: opts.workoutId, today: opts.today, focus: opts.focus,
->>>>>>> c82656cf7 (coach: guard cancel/forget commit boundaries, aborted nativeFetch, and short-delay 429 retries)
+    routineId: opts.routineId, voiceStyle: opts.voiceStyle,
     vitals: opts.vitals || null, web: useWeb, routines: opts.routines || null,
     lang: getLang()   // what the app shows, which a profile that never picked a language does not store (#303)
   })
@@ -303,6 +300,8 @@ async function run(S, kind, opts, d, adapter, curJob, ctl) {
     await saveCoachDevice({ voice: { id: curJob.id, outcome: 'failed', errorClass: 'unusable', at: Date.now() } })
     return
   }
+  const startVoiceRoutine = kind === 'voice' ? ((S.routines || []).find(r => r && r.id === payload.routine?.id) || null) : null
+  const startVoiceHash = startVoiceRoutine ? routineVoiceHash(startVoiceRoutine, payload.voiceStyle, payload.lang) : null
   const model = d.model || HTTP_PROVIDERS[d.provider].defaultModel
   // What this endpoint and model needed last time (#804), so a gateway that only takes a
   // simpler request is asked that way first instead of paying for the same 400s every launch.
@@ -386,7 +385,7 @@ async function run(S, kind, opts, d, adapter, curJob, ctl) {
   }
   if (kind === 'voice') {
     devLog('coach', `voice ready id=${curJob.id} routine=${payload.routine?.id || ''}`)
-    await runCommit(curJob, () => saveCoachDevice({ voice: { id: curJob.id, outcome: 'ready', createdAt: Date.now(), ...attempt.result } }))
+    await runCommit(curJob, () => saveCoachDevice({ voice: { id: curJob.id, outcome: 'ready', createdAt: Date.now(), ...(startVoiceHash ? { routineHash: startVoiceHash } : {}), ...attempt.result } }))
     return
   }
   // A question whose answer is a plan or a change-set (core/ask-actions.js) waits as that kind.
