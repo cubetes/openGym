@@ -456,8 +456,10 @@ final class WatchLink: NSObject, WCSessionDelegate {
             }
         }
         // The rest alarm follows a +15, −15 or Skip at the wrist while the page sleeps (RestAlertPlugin).
-        if added { NotificationCenter.default.post(name: WatchLink.eventStored, object: nil, userInfo: ["event": event]) }
-        if added && !RestAlertPlugin.lockedAudioActive { LockedCueSpike.onWatchEvent(event) }
+        if added {
+            DevLog.log("watch", "event=\(event["type"] ?? "?") state=\(DevLog.appState()) lockedActive=\(RestAlertPlugin.lockedAudioActive)")
+            NotificationCenter.default.post(name: WatchLink.eventStored, object: nil, userInfo: ["event": event])
+        }
         return stored ? id : nil
     }
 
@@ -525,93 +527,4 @@ final class WatchLink: NSObject, WCSessionDelegate {
         guard let data = SafeJSON.data(kept) else { return false }
         return (try? data.write(to: fileURL, options: .atomic)) != nil
     }
-}
-
-
-// MARK: - SPIKE (test/locked-voice-spike, never ship)
-
-/// Does a locked iPhone speak into the AirPods when a set is ticked on the watch?
-/// Every step goes to Documents/locked-voice-spike.log.
-final class LockedCueSpike: NSObject, AVSpeechSynthesizerDelegate {
-    static let shared = LockedCueSpike()
-    private let synth = AVSpeechSynthesizer()
-    private var task: UIBackgroundTaskIdentifier = .invalid
-    private static let fmt: DateFormatter = { let f = DateFormatter(); f.dateFormat = "HH:mm:ss.SSS"; return f }()
-    private static let logQueue = DispatchQueue(label: "ch.opengym.locked-voice-spike")
-
-    override init() { super.init(); synth.delegate = self }
-
-    static func log(_ line: String) {
-        let text = "\(fmt.string(from: Date())) \(line)\n"
-        NSLog("[LockedCueSpike] %@", line)
-        logQueue.async {
-            guard let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else { return }
-            let url = dir.appendingPathComponent("locked-voice-spike.log")
-            if let h = try? FileHandle(forWritingTo: url) {
-                h.seekToEndOfFile(); h.write(text.data(using: .utf8)!); try? h.close()
-            } else {
-                try? text.data(using: .utf8)!.write(to: url)
-            }
-        }
-    }
-
-    static func onWatchEvent(_ event: [String: Any]) {
-        let type = event["type"] as? String ?? "?"
-        DispatchQueue.main.async {
-            let app = UIApplication.shared
-            let state = ["active", "inactive", "background"][min(app.applicationState.rawValue, 2)]
-            var phone = "n/a"
-            if #available(iOS 26.0, *) { phone = PhoneWorkoutSession.shared.running ? "running" : "off" }
-            log("event \(type) state=\(state) protectedData=\(app.isProtectedDataAvailable) phoneSession=\(phone) bgLeft=\(app.applicationState == .active ? -1 : app.backgroundTimeRemaining)")
-            guard type == "setDone", app.applicationState != .active else { return }
-            let r = (event["r"] as? NSNumber)?.intValue
-            let w = (event["w"] as? NSNumber)?.doubleValue
-            var line = "Set done."
-            if let r = r { line += " \(r) reps" }
-            if let w = w, w > 0 { line += " at \(w.truncatingRemainder(dividingBy: 1) == 0 ? String(Int(w)) : String(w)) kilos" }
-            shared.speak(line.hasSuffix(".") ? line : line + ".")
-        }
-    }
-
-    func speak(_ text: String) {
-        let app = UIApplication.shared
-        if task == .invalid {
-            task = app.beginBackgroundTask(withName: "locked-voice-spike") { [weak self] in
-                Self.log("background task expired")
-                self?.endTask()
-            }
-        }
-        let audio = AVAudioSession.sharedInstance()
-        do {
-            try audio.setCategory(.playback, mode: .spokenAudio, options: [.duckOthers, .interruptSpokenAudioAndMixWithOthers])
-            Self.log("setCategory ok")
-        } catch { Self.log("setCategory FAILED \(error)") }
-        do {
-            try audio.setActive(true)
-            Self.log("setActive ok route=\(audio.currentRoute.outputs.map { "\($0.portType.rawValue):\($0.portName)" })")
-        } catch {
-            Self.log("setActive FAILED \(error)")
-            endTask(); return
-        }
-        let u = AVSpeechUtterance(string: text)
-        u.voice = AVSpeechSynthesisVoice(language: "en-US")
-        Self.log("speak: \(text)")
-        synth.speak(u)
-    }
-
-    private func finish(_ what: String) {
-        Self.log(what)
-        do { try AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) } catch { Self.log("setActive(false) FAILED \(error)") }
-        endTask()
-    }
-
-    private func endTask() {
-        guard task != .invalid else { return }
-        UIApplication.shared.endBackgroundTask(task)
-        task = .invalid
-    }
-
-    func speechSynthesizer(_ s: AVSpeechSynthesizer, didStart u: AVSpeechUtterance) { Self.log("didStart") }
-    func speechSynthesizer(_ s: AVSpeechSynthesizer, didFinish u: AVSpeechUtterance) { finish("didFinish") }
-    func speechSynthesizer(_ s: AVSpeechSynthesizer, didCancel u: AVSpeechUtterance) { finish("didCancel") }
 }

@@ -36,6 +36,9 @@ public class RestAlertPlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesizerDe
         CAPPluginMethod(name: "prepare", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "tick", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setLockedAudio", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "getDebugLog", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "clearDebugLog", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "appendDebugLog", returnType: CAPPluginReturnPromise),
     ]
 
     static let requestId = "opengym.rest"
@@ -140,12 +143,15 @@ public class RestAlertPlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesizerDe
         // The watch's +15, −15, Skip or a set's rest, with the page asleep: this alert moves with it.
         nc.addObserver(self, selector: #selector(watchRest(_:)), name: WatchLink.eventStored, object: nil)
         nc.addObserver(self, selector: #selector(audioInterrupted(_:)), name: AVAudioSession.interruptionNotification, object: nil)
+        nc.addObserver(self, selector: #selector(routeChanged(_:)), name: AVAudioSession.routeChangeNotification, object: nil)
+        nc.addObserver(self, selector: #selector(mediaReset(_:)), name: AVAudioSession.mediaServicesWereResetNotification, object: nil)
         // Written ahead, off the main thread: the first rest then finds its sound file there.
         DispatchQueue.global(qos: .utility).async { RestTone.kinds.forEach { _ = RestTone.soundFile($0) } }
         // An app's session starts as .soloAmbient, which stops the music the moment anything in
         // the app makes a sound (Discord: "the app pauses my music"). .ambient mixes with it and
         // keeps to the ring/silent switch; not activated here, only the kind it will be.
         RestAlertPlugin.mixWithMusic()
+        DevLog.log("load", DevLog.audioState(keepAlive: false, open: ledger.count))
         if #available(iOS 16.0, *) {
             Task { await NaturalVoiceEngine.shared.setOnLoading { [weak self] on in
                 DispatchQueue.main.async {
@@ -212,6 +218,8 @@ public class RestAlertPlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesizerDe
             self.bakeId = UUID()
             let mine = self.bakeId
             self.clearSpeechTimers()
+            let sec = Int(round(at.timeIntervalSinceNow))
+            DevLog.log("sched", "sec=\(sec) state=\(DevLog.appState()) warn=\(warnTuple != nil) line=\(line != nil) cues=\(cues.count) locked=\(self.lockedAudioWanted)")
             if UIApplication.shared.applicationState != .active {
                 self.withdraw()
                 self.post()
@@ -391,6 +399,7 @@ public class RestAlertPlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesizerDe
 
     @objc func cancel(_ call: CAPPluginCall) {
         DispatchQueue.main.async {
+            DevLog.log("cancel", "state=\(DevLog.appState()) hadPending=\(self.pending != nil)")
             self.pending = nil
             self.bakeId = UUID()
             self.clearSpeechTimers()
@@ -412,10 +421,31 @@ public class RestAlertPlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesizerDe
     @objc func setLockedAudio(_ call: CAPPluginCall) {
         let active = call.getBool("active") ?? false
         DispatchQueue.main.async {
+            let prev = self.lockedAudioWanted
             self.lockedAudioWanted = active
             if active { self.ensureKeepAlive() } else { self.stopKeepAlive() }
+            DevLog.log("locked", "wanted \(prev)->\(active) keepAlive=\(RestAlertPlugin.lockedAudioActive) \(DevLog.audioState(keepAlive: self.keepAlivePlayer?.isPlaying == true, open: self.ledger.count))")
             call.resolve(["ok": RestAlertPlugin.lockedAudioActive])
         }
+    }
+
+    @objc func getDebugLog(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            let d = DevLog.dump(keepAlive: self.keepAlivePlayer?.isPlaying == true, open: self.ledger.count)
+            call.resolve(["enabled": DevLog.enabled, "text": d.text, "count": d.count])
+        }
+    }
+
+    @objc func clearDebugLog(_ call: CAPPluginCall) {
+        DevLog.clear()
+        call.resolve(["ok": true])
+    }
+
+    @objc func appendDebugLog(_ call: CAPPluginCall) {
+        let tag = call.getString("tag") ?? "js"
+        let msg = call.getString("msg") ?? ""
+        if !msg.isEmpty { DevLog.log(tag, msg) }
+        call.resolve()
     }
 
     @objc func setAccent(_ call: CAPPluginCall) {
@@ -507,6 +537,7 @@ public class RestAlertPlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesizerDe
         DispatchQueue.main.async {
             // The line is not heard at volume 0, whichever voice says it.
             let muted = AVAudioSession.sharedInstance().outputVolume == 0
+            DevLog.log("speak", "state=\(DevLog.appState()) voice=\(voiceId.isEmpty ? "auto" : voiceId) silent=\(onSilent) flush=\(flush) muted=\(muted) \"\(text.prefix(48))\"")
             if voiceId.hasPrefix("natural:"), #available(iOS 16, *) {
                 self.speakNatural(text, raw: String(voiceId.dropFirst("natural:".count)), apple: (lang, rate, pitch, volume, fallback, onSilent), flush: flush, patient: patient)
             } else {
@@ -638,6 +669,7 @@ public class RestAlertPlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesizerDe
     /// one behind it is marked and said when it gets there, so nothing overlaps or jumps the order.
     private func fallBack(_ line: NaturalLine) {
         guard !line.done else { return }
+        DevLog.log("natural", "fallback \"\(line.text.prefix(40))\"")
         line.fallBack = true
         playNext()
     }
@@ -756,7 +788,9 @@ public class RestAlertPlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesizerDe
 
     /// A sound of ours starts: the session takes the shape every open sound needs together.
     private func beginSound(_ kind: CueAudioLedger.Kind, onSilent: Bool) -> Int {
-        let (id, step) = ledger.begin(kind, onSilent: onSilent)
+        let effectiveSilent = onSilent || lockedAudioWanted
+        let (id, step) = ledger.begin(kind, onSilent: effectiveSilent)
+        DevLog.log("audio", "begin \(kind) reqSilent=\(onSilent) locked=\(lockedAudioWanted) -> id=\(id) step=\(step)")
         apply(step)
         // Whatever happened above, never sound in .soloAmbient (the session iOS starts an app in,
         // and the one WebKit can leave behind): it stops the music. A .playback shape the ledger
@@ -769,7 +803,9 @@ public class RestAlertPlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesizerDe
     }
 
     private func endSound(_ id: Int) {
-        apply(ledger.end(id))
+        let step = ledger.end(id)
+        DevLog.log("audio", "end id=\(id) -> step=\(step) open=\(ledger.count)")
+        apply(step)
     }
 
     private func apply(_ step: CueSessionStep) {
@@ -778,10 +814,12 @@ public class RestAlertPlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesizerDe
             return
         case .activate(let shape):
             let session = AVAudioSession.sharedInstance()
+            let activeMode: AVAudioSession.Mode = lockedAudioWanted ? .default : shape.avMode
             do {
-                try session.setCategory(shape.avCategory, mode: shape.avMode, options: shape.avOptions)
+                try session.setCategory(shape.avCategory, mode: activeMode, options: shape.avOptions)
                 try session.setActive(true)
                 ledger.didActivate(shape)
+                DevLog.log("session", "activate ok \(DevLog.audioState(keepAlive: keepAlivePlayer?.isPlaying == true, open: ledger.count))")
             } catch {
                 // Played anyway, without the duck. A category that took stays (play() activates
                 // it, so an onSilent cue keeps .playback); one that did not falls back to the
@@ -789,6 +827,7 @@ public class RestAlertPlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesizerDe
                 // the session is still let go once nothing sounds (CueAudioLedger.holdsSession).
                 if session.category != shape.avCategory { RestAlertPlugin.mixWithMusic() }
                 ledger.didFailActivation()
+                DevLog.log("session", "activate ERR \(error.localizedDescription) \(DevLog.audioState(keepAlive: keepAlivePlayer?.isPlaying == true, open: ledger.count))")
             }
         case .deactivate(let grace):
             DispatchQueue.main.asyncAfter(deadline: .now() + grace) { self.letGo(attempt: 0) }
@@ -804,14 +843,19 @@ public class RestAlertPlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesizerDe
             do {
                 try AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: [.mixWithOthers])
                 try AVAudioSession.sharedInstance().setActive(true)
-            } catch { /* keep playing */ }
+                DevLog.log("session", "unduck ok \(DevLog.audioState(keepAlive: keepAlivePlayer?.isPlaying == true, open: ledger.count))")
+            } catch {
+                DevLog.log("session", "unduck ERR \(error.localizedDescription) \(DevLog.audioState(keepAlive: keepAlivePlayer?.isPlaying == true, open: ledger.count))")
+            }
             ledger.didDeactivate()
             ensureKeepAlive()
             return
         }
         do {
             try AVAudioSession.sharedInstance().setActive(false, options: [.notifyOthersOnDeactivation])
+            DevLog.log("session", "letGo deactivate ok")
         } catch {
+            DevLog.log("session", "letGo deactivate ERR attempt=\(attempt) \(error.localizedDescription)")
             if let wait = CueAudioLedger.retryDelay(attempt: attempt) {
                 DispatchQueue.main.asyncAfter(deadline: .now() + wait) { self.letGo(attempt: attempt + 1) }
                 return
@@ -819,13 +863,17 @@ public class RestAlertPlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesizerDe
         }
         ledger.didDeactivate()
         RestAlertPlugin.mixWithMusic()
+        DevLog.log("session", "letGo -> resting \(DevLog.audioState(keepAlive: keepAlivePlayer?.isPlaying == true, open: ledger.count))")
     }
 
     /// A call or Siri took the audio: nothing of ours plays now, and the next cue starts afresh.
     @objc private func audioInterrupted(_ note: Notification) {
         guard let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
               let kind = AVAudioSession.InterruptionType(rawValue: raw) else { return }
+        let reason = (note.userInfo?[AVAudioSessionInterruptionReasonKey] as? UInt) ?? 0
+        let opt = (note.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt) ?? 0
         DispatchQueue.main.async {
+            DevLog.log("irq", "type=\(kind == .began ? "began" : "ended") reason=\(reason) opt=\(opt) state=\(DevLog.appState()) \(DevLog.audioState(keepAlive: self.keepAlivePlayer?.isPlaying == true, open: self.ledger.count))")
             if kind == .began {
                 self.players.values.forEach { $0.stop() }
                 self.players = [:]
@@ -835,6 +883,26 @@ public class RestAlertPlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesizerDe
             } else if kind == .ended && self.lockedAudioWanted {
                 self.ensureKeepAlive()
             }
+        }
+    }
+
+    @objc private func routeChanged(_ note: Notification) {
+        let reason = (note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt) ?? 0
+        DispatchQueue.main.async {
+            DevLog.log("route", "reason=\(reason) \(DevLog.audioState(keepAlive: self.keepAlivePlayer?.isPlaying == true, open: self.ledger.count))")
+            if self.lockedAudioWanted && self.ledger.isIdle && self.keepAlivePlayer?.isPlaying != true {
+                self.ensureKeepAlive()
+            }
+        }
+    }
+
+    @objc private func mediaReset(_ note: Notification) {
+        DispatchQueue.main.async {
+            DevLog.log("media", "mediaServicesWereReset locked=\(self.lockedAudioWanted)")
+            self.keepAlivePlayer = nil
+            RestAlertPlugin.lockedAudioActive = false
+            self.ledger.reset()
+            if self.lockedAudioWanted { self.ensureKeepAlive() }
         }
     }
 
@@ -882,12 +950,14 @@ public class RestAlertPlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesizerDe
     }
 
     @objc private func cameToFront() {
+        DevLog.log("life", "cameToFront pending=\(pending != nil) locked=\(lockedAudioWanted) \(DevLog.audioState(keepAlive: keepAlivePlayer?.isPlaying == true, open: ledger.count))")
         withdraw()
         clearSpeechTimers()
     }
 
     @objc private func leftFront() {
         post()
+        DevLog.log("life", "leftFront pending=\(pending != nil) locked=\(lockedAudioWanted) keepAlive=\(keepAlivePlayer?.isPlaying == true)")
         if lockedAudioWanted {
             ensureKeepAlive()
             armSpeechTimers()
@@ -923,6 +993,7 @@ public class RestAlertPlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesizerDe
                 try AVAudioSession.sharedInstance().setActive(true)
             } catch {
                 RestAlertPlugin.lockedAudioActive = false
+                DevLog.log("keepalive", "session ERR \(error.localizedDescription)")
                 return
             }
         }
@@ -934,6 +1005,7 @@ public class RestAlertPlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesizerDe
         }
         if let p = keepAlivePlayer, !p.isPlaying { _ = p.play() }
         RestAlertPlugin.lockedAudioActive = keepAlivePlayer?.isPlaying == true
+        DevLog.log("keepalive", "active=\(RestAlertPlugin.lockedAudioActive) \(DevLog.audioState(keepAlive: keepAlivePlayer?.isPlaying == true, open: ledger.count))")
     }
 
     private func stopKeepAlive() {
@@ -945,6 +1017,7 @@ public class RestAlertPlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesizerDe
             try? AVAudioSession.sharedInstance().setActive(false, options: [.notifyOthersOnDeactivation])
             RestAlertPlugin.mixWithMusic()
         }
+        DevLog.log("keepalive", "stopped \(DevLog.audioState(keepAlive: false, open: ledger.count))")
     }
 
     private func clearSpeechTimers() {
@@ -960,6 +1033,7 @@ public class RestAlertPlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesizerDe
             let line = w.line
             warnTimer = Timer.scheduledTimer(withTimeInterval: w.at.timeIntervalSince(now), repeats: false) { [weak self] _ in
                 guard let self = self, self.lockedAudioWanted, UIApplication.shared.applicationState != .active else { return }
+                DevLog.log("timer", "warnTimer fired keepAlive=\(self.keepAlivePlayer?.isPlaying == true)")
                 self.speakLineObject(line, flush: false)
             }
         }
@@ -969,6 +1043,7 @@ public class RestAlertPlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesizerDe
             let tone = p.tone
             endTimer = Timer.scheduledTimer(withTimeInterval: p.at.timeIntervalSince(now), repeats: false) { [weak self] _ in
                 guard let self = self, self.lockedAudioWanted, UIApplication.shared.applicationState != .active else { return }
+                DevLog.log("timer", "endTimer fired sound=\(sound) line=\(endLine != nil) keepAlive=\(self.keepAlivePlayer?.isPlaying == true)")
                 if sound { self.playToneBackground(tone) }
                 if let line = endLine { self.speakLineObject(line, flush: false) }
             }
@@ -1076,6 +1151,7 @@ public class RestAlertPlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesizerDe
             guard UIApplication.shared.applicationState != .active, let p = self.pending else { return }
             let wid = UserDefaults.standard.string(forKey: WatchBridgePlugin.idleWidKey)
             guard let c = PhoneRestAlarm.change(ev, wid: wid, since: p.since, now: Date().timeIntervalSince1970 * 1000) else { return }
+            DevLog.log("watchRest", "same=\(c.sameRest) end=\(c.end != nil) over=\(c.over != nil) locked=\(self.lockedAudioWanted)")
             self.withdraw()
             self.clearSpeechTimers()
             if c.sameRest, let over = c.over {
@@ -1152,4 +1228,98 @@ extension CueSessionShape {
         if duckOthers { o.insert(.duckOthers) }
         return o
     }
+}
+
+/// DEBUG-only ring buffer & Caches/opengym-dev.log for bug reports from DEV builds.
+enum DevLog {
+#if DEBUG
+    static let enabled = true
+    private static let maxLines = 500
+    private static let q = DispatchQueue(label: "ch.opengym.devlog")
+    private static let fmt: DateFormatter = {
+        let f = DateFormatter()
+        f.dateFormat = "HH:mm:ss.SSS"
+        return f
+    }()
+    private static var ring: [String] = []
+    private static var loaded = false
+
+    private static var fileURL: URL? {
+        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?
+            .appendingPathComponent("opengym-dev.log")
+    }
+
+    private static func loadIfNeededLocked() {
+        guard !loaded else { return }
+        loaded = true
+        guard let url = fileURL, let raw = try? String(contentsOf: url, encoding: .utf8) else { return }
+        ring = Array(raw.split(separator: "\n", omittingEmptySubsequences: true).map(String.init).suffix(maxLines))
+    }
+
+    private static func flushLocked() {
+        guard let url = fileURL, let data = (ring.joined(separator: "\n") + (ring.isEmpty ? "" : "\n")).data(using: .utf8) else { return }
+        try? data.write(to: url, options: .atomic)
+    }
+
+    static func appState() -> String {
+        guard Thread.isMainThread else { return "bg-q" }
+        switch UIApplication.shared.applicationState {
+        case .active: return "fg"
+        case .inactive: return "inact"
+        case .background: return "bg"
+        @unknown default: return "?"
+        }
+    }
+
+    static func audioState(keepAlive: Bool, open: Int) -> String {
+        let s = AVAudioSession.sharedInstance()
+        let cat = s.category.rawValue.replacingOccurrences(of: "AVAudioSessionCategory", with: "")
+        let mode = s.mode.rawValue.replacingOccurrences(of: "AVAudioSessionMode", with: "")
+        var opts: [String] = []
+        if s.categoryOptions.contains(.mixWithOthers) { opts.append("mix") }
+        if s.categoryOptions.contains(.duckOthers) { opts.append("duck") }
+        if s.categoryOptions.contains(.interruptSpokenAudioAndMixWithOthers) { opts.append("intSpoken") }
+        let out = s.currentRoute.outputs.map { "\($0.portType.rawValue.replacingOccurrences(of: "AVAudioSessionPort", with: ""))(\($0.portName))" }.joined(separator: ",")
+        return "cat=\(cat) mode=\(mode) opts=[\(opts.joined(separator: ","))] other=\(s.isOtherAudioPlaying) hint=\(s.secondaryAudioShouldBeSilencedHint) route=[\(out)] ka=\(keepAlive) open=\(open)"
+    }
+
+    static func log(_ tag: String, _ msg: String) {
+        let entry = "\(fmt.string(from: Date())) [\(tag)] \(msg)"
+        NSLog("[DevLog] %@", entry)
+        q.async {
+            loadIfNeededLocked()
+            ring.append(entry)
+            if ring.count > maxLines { ring.removeFirst(ring.count - maxLines) }
+            flushLocked()
+        }
+    }
+
+    static func dump(keepAlive: Bool, open: Int) -> (text: String, count: Int) {
+        let lines = q.sync { () -> [String] in
+            loadIfNeededLocked()
+            return ring
+        }
+        let v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
+        let b = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?"
+        let bid = Bundle.main.bundleIdentifier ?? "?"
+        let dev = "\(UIDevice.current.model) iOS \(UIDevice.current.systemVersion)"
+        let head = "# openGym DEV Log | \(bid) v\(v) (\(b)) | \(dev)\n# \(audioState(keepAlive: keepAlive, open: open))\n"
+        return (head + lines.joined(separator: "\n"), lines.count)
+    }
+
+    static func clear() {
+        q.sync {
+            loaded = true
+            ring = []
+            if let url = fileURL { try? FileManager.default.removeItem(at: url) }
+        }
+    }
+#else
+    static let enabled = false
+    static func appState() -> String { "" }
+    static func audioState(keepAlive: Bool, open: Int) -> String { "" }
+    static func log(_ tag: String, _ msg: String) {}
+    static func dump(keepAlive: Bool, open: Int) -> (text: String, count: Int) { ("", 0) }
+    static func clear() {}
+#endif
 }

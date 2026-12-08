@@ -128,6 +128,7 @@ import { AvatarFace, AvatarSection } from '../components/Avatar.jsx'
 import { useOfflineBuild } from '../lib/use-offline-build.js'
 import { offlineBuild } from '../lib/build-caps.js'
 import NetworkLogPage, { NetworkLogRow } from './NetworkLog.jsx'
+import { DevLogRow } from '../components/DevLogSheet.jsx'
 import ReminderSounds from '../components/ReminderSounds.jsx'
 import DisplayRows from '../components/DisplayRows.jsx'
 
@@ -951,6 +952,7 @@ export default function Settings({ page = null, find = null, via = null, entryKe
             {iPhone && !canVibrate && <p className="sect-f" data-find={find('Vibrate')}>{t('iPhone doesn’t let openGym vibrate. A sound or a flash does the job.')}</p>}
           </> : <p className="sect-f" data-find={find('Spoken cues', 'Voice')}>{t('This browser can’t speak. Try another one.')}</p>}
         </div>
+        {MOBILE && <DevLogRow wrapped />}
       </>
     },
 
@@ -1372,6 +1374,7 @@ export default function Settings({ page = null, find = null, via = null, entryKe
       {/* What this copy of the app sent where since it started (lib/net-log.js), phone app only. */}
       {MOBILE && <Section>
         <NetworkLogRow />
+        <DevLogRow />
       </Section>}
       {/* Tutorials (components/Tour.jsx): the tour from the top, and the four short guided runs
           its closing card offers. Not over a running workout: the tour's practice session and the

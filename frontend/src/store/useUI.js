@@ -9,6 +9,7 @@ import { deviceId } from '../lib/push.js'
 import { MOBILE, onAppActive } from '../lib/mobile.js'
 import { onVoiceLine, onVoiceLoading, armRestAlert, bindNativeRest, disarmRestAlert, holdRestAlert, toneNative } from '../lib/rest-alert.js'
 import * as restAlert from '../lib/rest-alert.js'
+import { initDevLog } from '../lib/dev-log.js'
 import { useStore } from './useStore.js'
 import { REST_MAX } from '../lib/duration.js'
 import { accentValue } from '../lib/accent.js'
@@ -930,6 +931,7 @@ const syncLockedAudio = () => {
 // The phone's voice list for the automatic voice (#1390): at load, and again whenever the app
 // comes back (a voice may have been downloaded or deleted in iPhone Settings meanwhile).
 if (MOBILE) {
+  initDevLog().catch(() => {})
   syncLockedAudio()
   useStore.subscribe?.(syncLockedAudio)
   refreshVoices().catch(() => {})

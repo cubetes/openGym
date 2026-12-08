@@ -86,7 +86,7 @@ public class PhoneWorkoutPlugin: CAPPlugin, CAPBridgedPlugin {
         DispatchQueue.main.async {
             let s = PhoneWorkoutSession.shared
             let ok = s.start(workoutId: wid, type: type)
-            LockedCueSpike.log("phone session start wid=\(wid) ok=\(ok)")
+            DevLog.log("phone-wk", "start wid=\(wid) ok=\(ok)")
             var out: [String: Any] = ["ok": ok]
             if let w = s.workoutId { out["wid"] = w }
             if let start = s.startedAt { out["start"] = start.timeIntervalSince1970 * 1000 }

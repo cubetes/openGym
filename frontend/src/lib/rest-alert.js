@@ -110,11 +110,36 @@ const enqueue = fn => {
 // never settles, so a promise resolved with the bare proxy hangs for good (the Coach hang, #42).
 // Anything but the phone app gets null and registers nothing.
 let pluginP = null
+let devEnabled = false
 const restPlugin = () => pluginP || (pluginP = (async () => {
   if (!(await nativePlatform())) return null
   const { registerPlugin } = await import('@capacitor/core')
   return { RestAlert: registerPlugin('RestAlert') }
 })().catch(() => null))
+
+function logNative(p, tag, msg) {
+  if (devEnabled !== true || !p?.RestAlert?.appendDebugLog) return
+  p.RestAlert.appendDebugLog({ tag, msg }).catch?.(() => {})
+}
+
+export function getDebugLogNative() {
+  if (!MOBILE) return Promise.resolve(null)
+  return restPlugin()
+    .then(p => (p?.RestAlert?.getDebugLog ? p.RestAlert.getDebugLog().then(r => { devEnabled = r?.enabled === true; return r }) : null))
+    .catch(() => null)
+}
+
+export function clearDebugLogNative() {
+  if (!MOBILE) return Promise.resolve(false)
+  return restPlugin()
+    .then(p => (p?.RestAlert?.clearDebugLog ? p.RestAlert.clearDebugLog().then(r => r?.ok !== false) : false))
+    .catch(() => false)
+}
+
+export function appendDebugLogNative(tag, msg) {
+  if (!MOBILE) return Promise.resolve()
+  return restPlugin().then(p => logNative(p, tag, msg)).catch(() => {})
+}
 
 // Resolves true only when the phone scheduled the end itself. Callers use false as
 // "fall back to the server push": the web, and a failed schedule.
@@ -193,7 +218,11 @@ export function toneNative(kind, { onSilent = false, at = 0 } = {}) {
   const args = { kind: String(kind || 'chime'), onSilent: onSilent === true }
   if (Number.isFinite(at) && at > 0) args.at = Math.round(at)
   return restPlugin()
-    .then(plugin => (plugin ? plugin.RestAlert.tone(args).then(() => true) : false))
+    .then(plugin => {
+      if (!plugin) return false
+      logNative(plugin, 'js-tone', `${args.kind} onSilent=${args.onSilent}`)
+      return plugin.RestAlert.tone(args).then(() => true)
+    })
     .catch(() => false)
 }
 
@@ -210,7 +239,11 @@ export function speakNative(text, { lang = '', rate = 1, pitch = 1, volume = 1, 
   if (!MOBILE || !text) return Promise.resolve(false)
   const vol = Number.isFinite(volume) ? Math.min(1, Math.max(0.1, volume)) : 1
   return restPlugin()
-    .then(plugin => (plugin ? plugin.RestAlert.speak({ text: String(text), lang: String(lang || ''), rate: Number(rate) || 1, pitch: Number(pitch) || 1, volume: vol, voice: String(voice || ''), fallback: String(fallback || ''), onSilent: onSilent === true, flush: flush === true, patient: patient === true }).then(res => (res && res.muted === true ? 'muted' : true)) : false))
+    .then(plugin => {
+      if (!plugin) return false
+      logNative(plugin, 'js-speak', `v=${voice || 'auto'} silent=${onSilent === true} flush=${flush === true} "${String(text).slice(0, 40)}"`)
+      return plugin.RestAlert.speak({ text: String(text), lang: String(lang || ''), rate: Number(rate) || 1, pitch: Number(pitch) || 1, volume: vol, voice: String(voice || ''), fallback: String(fallback || ''), onSilent: onSilent === true, flush: flush === true, patient: patient === true }).then(res => (res && res.muted === true ? 'muted' : true))
+    })
     .catch(() => false)
 }
 
@@ -278,7 +311,11 @@ export function tickNative() {
 export function hushNative() {
   if (!MOBILE) return Promise.resolve(false)
   return restPlugin()
-    .then(plugin => (plugin ? plugin.RestAlert.hush().then(() => true) : false))
+    .then(plugin => {
+      if (!plugin) return false
+      logNative(plugin, 'js-hush', 'stop')
+      return plugin.RestAlert.hush().then(() => true)
+    })
     .catch(() => false)
 }
 
@@ -290,7 +327,11 @@ export function setLockedAudioNative(active) {
   if (lastLockedAudio === on) return Promise.resolve(true)
   lastLockedAudio = on
   return restPlugin()
-    .then(plugin => (plugin?.RestAlert?.setLockedAudio ? plugin.RestAlert.setLockedAudio({ active: on }).then(r => r?.ok !== false) : false))
+    .then(plugin => {
+      if (!plugin?.RestAlert?.setLockedAudio) return false
+      logNative(plugin, 'js-locked', `active=${on}`)
+      return plugin.RestAlert.setLockedAudio({ active: on }).then(r => r?.ok !== false)
+    })
     .catch(() => false)
 }
 
@@ -346,6 +387,7 @@ async function deliver(alert) {
   if (!p) return 'skipped'
   const { RestAlert } = p
   if (!(alert.at > Date.now())) return 'expired'
+  logNative(p, 'js-arm', `sec=${Math.round((alert.at - Date.now()) / 1000)} line=${!!alert.line} warn=${!!alert.warn} cues=${alert.cues?.length || 0}`)
   // Sound, the alarm buzz and the alarm itself need no notification permission; only the
   // countdown card does, and askNotifPermissionOnce() asks for it on the side.
   await RestAlert.schedule({
@@ -383,5 +425,8 @@ async function deliver(alert) {
 
 async function cancelDelivered() {
   const p = await restPlugin()
-  if (p) await p.RestAlert.cancel({ id: REST_ALERT_ID })
+  if (p) {
+    logNative(p, 'js-disarm', 'cancel')
+    await p.RestAlert.cancel({ id: REST_ALERT_ID })
+  }
 }
