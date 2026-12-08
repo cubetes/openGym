@@ -488,4 +488,60 @@ describe('CoachSetup — turning it off', () => {
     expect(mocks.setCoachLocal).toHaveBeenCalledWith({ mode: 'byok', provider: 'gemini', model: 'gemini-2.5-flash', baseUrl: null })
     expect(setApiKey).not.toHaveBeenCalled()
   })
+
+  it('disables provider cards while reading the saved key and clears busy if no key is stored', async () => {
+    let resolveKey
+    vi.mocked(getApiKey).mockImplementationOnce(() => Promise.resolve(null))
+      .mockImplementationOnce(() => new Promise(r => { resolveKey = r }))
+    await mount(); await settle(); await openByok()
+
+    await click(btn('Test it'))
+    expect(chip('Google Gemini').disabled).toBe(true)
+    expect(btn('Test it').disabled).toBe(true)
+
+    resolveKey(null); await settle()
+    expect(mocks.toast).toHaveBeenCalledWith('Enter your API key')
+    expect(localModels).not.toHaveBeenCalled()
+    expect(host.querySelector('.card')).toBe(null)
+    expect(chip('Google Gemini').disabled).toBe(false)
+    expect(btn('Test it').disabled).toBe(false)
+  })
+
+  it('clears stale endpoint models when Change switches back to the saved provider and listing fails', async () => {
+    vi.mocked(getApiKey).mockResolvedValue('sk-gemini-saved')
+    mocks.coachLocal = { mode: 'byok', provider: 'gemini', model: 'gemini-3.8-flash' }
+    await mount(); await settle(); await openByok()
+
+    await click(chip('OpenAI-compatible endpoint'))
+    typeIn(field('text'), 'https://ollama.lan:11434')
+    vi.mocked(localModels).mockResolvedValueOnce({ ok: true, models: ['qwen3-27b'] })
+    await click(btn('Test it')); await settle()
+    expect(host.querySelector('select').value).toBe('')
+    pickModel('qwen3-27b')
+    expect(btn('Save and use the Coach')).toBeTruthy()
+
+    vi.mocked(localModels).mockResolvedValueOnce({ ok: false, error: 'rate limited' })
+    await click(btn('Change')); await settle()
+    expect(chip('Google Gemini').classList.contains('on')).toBe(true)
+    expect(host.querySelector('select')).toBe(null)
+    expect(btn('Save and use the Coach')).toBeUndefined()
+  })
+
+  it('clears an untested draft key when Change restores the saved setup', async () => {
+    vi.mocked(getApiKey).mockResolvedValue('sk-gemini-saved')
+    mocks.coachLocal = { mode: 'byok', provider: 'gemini', model: 'gemini-3.8-flash' }
+    await mount(); await settle(); await openByok()
+
+    await click(chip('OpenAI API'))
+    typeIn(field('password'), 'sk-openai-untested')
+
+    vi.mocked(localModels).mockResolvedValueOnce({ ok: true, models: ['gemini-3.8-flash', 'gemini-2.5-flash'] })
+    await click(btn('Change')); await settle()
+    expect(localModels).toHaveBeenCalledWith({ provider: 'gemini', baseUrl: null }, 'sk-gemini-saved')
+    expect(field('password').value).toBe('')
+    pickModel('gemini-2.5-flash')
+    await click(btn('Save and use the Coach')); await settle()
+    expect(mocks.setCoachLocal).toHaveBeenCalledWith({ mode: 'byok', provider: 'gemini', model: 'gemini-2.5-flash', baseUrl: null })
+    expect(setApiKey).not.toHaveBeenCalled()
+  })
 })

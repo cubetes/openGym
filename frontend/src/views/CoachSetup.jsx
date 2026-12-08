@@ -127,10 +127,10 @@ export default function CoachSetup() {
     // empty means the default. This one has no default, so empty is nowhere to call.
     if (pMeta.baseUrl && !pMeta.defaultBase && !v.value) return toast(t('Enter the endpoint URL'))
     if (v.value && !phoneMayCall(v.value)) return toast(cleartextRefused())
-    const k = fresh.trim() || await getApiKey()
-    if (!pMeta.keyOptional && !k) return toast(t('Enter your API key'))
     setBusy(true); setStep(0)
     try {
+      const k = fresh.trim() || await getApiKey()
+      if (!pMeta.keyOptional && !k) { setStep(-1); toast(t('Enter your API key')); return }
       const local = await import('../lib/coach-local.js')
       setStep(1)
       const r = await local.localModels({ provider: p, baseUrl: v.value }, k)
@@ -259,8 +259,9 @@ export default function CoachSetup() {
     const m = coachLocal?.model || ''
     setChoice('byok')
     setCard(cardFor(p))
-    setProvider(p)
+    selectProvider(p)
     setBaseUrl(b)
+    setKey('')
     prepare('', { provider: p, baseUrl: b, model: m, scroll: true })
   }
 
