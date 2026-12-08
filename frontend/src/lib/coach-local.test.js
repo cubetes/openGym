@@ -415,12 +415,30 @@ describe('Voice script jobs and cancellation on the phone', () => {
     expect(chatFail.lastError).toMatchObject({ errorClass: 'provider', detail: expect.stringMatching(/chat bad request/) })
 
     wire.calls = []
+    expect(local.VOICE_MAX_TOKENS).toBe(4096)
     wire.answer = { status: 402, body: { error: { message: 'insufficient_quota on voice' } } }
     await local.localVoice(state(), { routineId: 'r1', voiceStyle: 'calm' })
     const voiceFail = await settle()
     expect(wire.calls[0].body.max_completion_tokens ?? wire.calls[0].body.max_tokens).toBeLessThanOrEqual(local.VOICE_MAX_TOKENS)
     expect(voiceFail.voice).toMatchObject({ outcome: 'failed', errorClass: 'quota', detail: expect.stringMatching(/insufficient_quota on voice/) })
     expect(voiceFail.lastError).toEqual(chatFail.lastError)
+  })
+
+  it('notifies and saves the substitute model when the chosen Gemini model returns 404', async () => {
+    device.data = { mode: 'byok', provider: 'gemini', model: 'gemini-2.5-flash', baseUrl: null }
+    secret.key = 'AIza' + 'a'.repeat(35)
+    const seen = []
+    local.setNotifier(ev => seen.push(ev))
+    wire.answer = n => {
+      if (n === 1) return { status: 404, body: { error: { message: 'models/gemini-2.5-flash is not found' } } }
+      if (n === 2) return { status: 200, body: { models: [{ name: 'models/gemini-3.8-flash', supportedGenerationMethods: ['generateContent'] }] } }
+      return { status: 200, body: { candidates: [{ content: { parts: [{ text: JSON.stringify(review) }] }, finishReason: 'STOP' }] } }
+    }
+    await local.localReview(state())
+    await settle()
+    local.setNotifier(null)
+    expect((await loadCoachDevice()).model).toBe('gemini-3.8-flash')
+    expect(seen).toContainEqual({ kind: 'swapped', from: 'gemini-2.5-flash', to: 'gemini-3.8-flash' })
   })
 
   it('localCancel clears the active job without recording a chat error', async () => {

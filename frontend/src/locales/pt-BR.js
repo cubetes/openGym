@@ -4685,6 +4685,7 @@ export const PT_BR_OVERRIDES = {
   "the AI provider": "o provedor de IA",
   "your local model": "seu modelo local",
   "{0} was busy ({1}). Retrying ({2} of {3})…": "{0} estava ocupado ({1}). Tentando novamente ({2} de {3})…",
+  "{0} was unavailable, so openGym switched to {1}.": "{0} estava indisponível, então o openGym mudou para {1}."
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

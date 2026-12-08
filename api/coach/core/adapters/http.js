@@ -200,8 +200,10 @@ async function readJson(res) {
  * Endpoints that refuse `stream` (a strict gateway, #804) are asked once more without it and
  * remembered here, per provider, endpoint and model, so the next job goes straight there. */
 const noStream = new Set();
-/** Test seam: forget which endpoints refused to stream. */
-export const _forgetStreamRefusals = () => noStream.clear();
+const noThinking = new Set();
+/** Test seam: forget which endpoints refused to stream or rejected thinkingConfig. */
+export const _forgetStreamRefusals = () => { noStream.clear(); noThinking.clear(); };
+export const _forgetThinkingRefusals = () => noThinking.clear();
 export const looksLikeSse = text => /^\s*(?:data|event|id|retry|:)/.test(text);
 
 /** The events of a text/event-stream body: `{ event, data }` with `data` parsed as JSON. A
@@ -359,7 +361,11 @@ export function httpAdapter(spec) {
       const streamKey = () => `${id} ${base} ${chosen}`;
       let useStream = !!spec.stream && opts.stream !== false && !noStream.has(streamKey());
       const build = () => {
-        const b = spec.body({ model: chosen, prompt, system: system || null, schema: schema || null, maxTokens, base, ...(opts.web ? { web: true } : {}) });
+        const b = spec.body({
+          model: chosen, prompt, system: system || null, schema: schema || null, maxTokens, base,
+          ...(opts.web ? { web: true } : {}),
+          ...(opts.thinking && !noThinking.has(streamKey()) ? { thinking: opts.thinking } : {})
+        });
         return useStream ? spec.stream.body(b) : b;
       };
       // Drops the stream for this endpoint and model, remembered; true when that changed anything.
@@ -446,6 +452,12 @@ export function httpAdapter(spec) {
           // strict gateway that refuses with a 400 naming nothing (#804) loses the stream first,
           // before any rung of the ladder changes the request itself.
           if (status === 400 && useStream && (/\bstream/i.test(msg) || (spec.compatLadder && !namedRungs(msg) && !isModelGone(status, msg))) && stopStreaming()) continue;
+          if (status === 400 && opts.thinking && !noThinking.has(streamKey()) && /\bthinking(?:Config|Level|Budget)?\b/i.test(msg) && !(signal && signal.aborted)) {
+            noThinking.add(streamKey());
+            body = spec.compat ? applySteps(spec, build(), steps) : build();
+            transientRetries = 0;
+            continue;
+          }
           const quotaSpent = status === 429 && isQuotaExhausted(msg);
           if (!reasoningRefusal && !quotaSpent && RETRY_STATUSES.has(status) && transientRetries < RETRY_DELAYS_MS.length && !(signal && signal.aborted)) {
             report({ stage: 'retrying', status, attempt: transientRetries + 2, maxAttempts: RETRY_DELAYS_MS.length + 1 });
@@ -478,8 +490,9 @@ export function httpAdapter(spec) {
               substitutes.set(substituteKey(id, base, asked), next);
               chosen = next;
               if ('model' in body) body = { ...body, model: next };
-              // What the refused model needed says nothing about this one.
+              // What the refused model needed says nothing about this one; rebuild for the new model's capabilities too.
               if (spec.compat) { steps = compatProfiles.get(compatKey(id, base, next)) || []; body = applySteps(spec, build(), steps); }
+              else { body = build(); }
               transientRetries = 0;
               continue;
             }

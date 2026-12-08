@@ -6431,4 +6431,5 @@ export default {
   "the AI provider": "AI-leverantören",
   "your local model": "din lokala modell",
   "{0} was busy ({1}). Retrying ({2} of {3})…": "{0} var upptagen ({1}). Försöker igen ({2} av {3})…",
+  "{0} was unavailable, so openGym switched to {1}.": "{0} var inte tillgänglig, så openGym bytte till {1}."
 }

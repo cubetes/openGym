@@ -14,9 +14,10 @@ const anthropic = (await import('../coach/core/adapters/anthropic.js')).default;
 const openai = (await import('../coach/core/adapters/openai.js')).default;
 const gemini = (await import('../coach/core/adapters/gemini.js')).default;
 const compatible = (await import('../coach/core/adapters/compatible.js')).default;
+const { thinkingConfigFor } = await import('../coach/core/adapters/gemini.js');
 const { attemptOnce } = await import('../coach/core/pipeline.js');
 const { HTTP_PROVIDERS, validateBaseUrl, validateHeaders, isPrivateHost, phoneMayCall } = await import('../coach/core/providers.js');
-const { modelSubstitute } = await import('../coach/core/adapters/http.js');
+const { modelSubstitute, _forgetThinkingRefusals } = await import('../coach/core/adapters/http.js');
 const { SYSTEM_PROMPT } = await import('../coach/core/system-prompt.js');
 const { REVIEW_SCHEMA, CREATE_SCHEMA } = await import('../coach/core/schemas.js');
 
@@ -969,4 +970,57 @@ test('permanent 429 quota exhaustion fails without retrying, while transient 429
   assert.equal(r.ok, true);
   assert.deepEqual(events.map(e => e.stage), ['sending', 'retrying', 'sending', 'checking']);
   assert.equal(events[1].status, 503);
+});
+
+test('Gemini: thinkingConfig lowers thinking for voice/ask, rebuilds on 404 swap, and strips on 400 refusal', async () => {
+  assert.deepEqual(thinkingConfigFor('gemini-3.8-flash', 'minimal'), { thinkingLevel: 'MINIMAL' });
+  assert.deepEqual(thinkingConfigFor('gemini-3.8-flash', 'low'), { thinkingLevel: 'LOW' });
+  assert.deepEqual(thinkingConfigFor('gemini-2.5-flash', 'minimal'), { thinkingBudget: 0 });
+  assert.deepEqual(thinkingConfigFor('gemini-2.5-pro', 'minimal'), { thinkingBudget: 128 });
+  assert.deepEqual(thinkingConfigFor('gemini-2.5-flash', 'low'), { thinkingBudget: 1024 });
+  assert.equal(thinkingConfigFor('gemini-2.0-flash', 'low'), null);
+  assert.equal(thinkingConfigFor('gemini-flash-latest', 'minimal'), null);
+
+  // Voice task sends MINIMAL thinking on Gemini 3.x; create task keeps default thinking.
+  const voiceFetch = fakeFetch([ok({ candidates: [{ content: { parts: [{ text: '{}' }] }, finishReason: 'STOP' }] })]);
+  await attemptOnce({
+    adapter: gemini, cfg: {}, kind: 'voice', model: 'gemini-3.8-flash',
+    payload: { routine: { id: 'r1', name: 'Push', exercises: [{ id: '0001', name: 'Bench' }] } },
+    invokeOpts: { env, fetch: voiceFetch }
+  }, null);
+  assert.deepEqual(voiceFetch.calls[0].body.generationConfig.thinkingConfig, { thinkingLevel: 'MINIMAL' });
+
+  const createFetch = fakeFetch([ok({ candidates: [{ content: { parts: [{ text: '{}' }] }, finishReason: 'STOP' }] })]);
+  await attemptOnce({
+    adapter: gemini, cfg: {}, kind: 'create', model: 'gemini-3.8-flash',
+    payload: { coachProfile: {}, library: [] },
+    invokeOpts: { env, fetch: createFetch }
+  }, null);
+  assert.equal(createFetch.calls[0].body.generationConfig.thinkingConfig, undefined);
+
+  // 404 model swap from 2.5 -> 3.8 rebuilds thinkingConfig for the substitute model.
+  const swapFetch = fakeFetch([
+    { status: 404, body: { error: { message: 'models/gemini-2.5-flash is not found' } } },
+    { status: 200, body: { models: [{ name: 'models/gemini-3.8-flash', supportedGenerationMethods: ['generateContent'] }] } },
+    ok({ candidates: [{ content: { parts: [{ text: ANSWER }] }, finishReason: 'STOP' }] })
+  ]);
+  const rSwap = await gemini.invoke({ cfg: {}, prompt: 'P', env, model: 'gemini-2.5-flash', thinking: 'minimal', fetch: swapFetch });
+  assert.equal(rSwap.code, 0, rSwap.stderr);
+  assert.deepEqual(swapFetch.calls[0].body.generationConfig.thinkingConfig, { thinkingBudget: 0 });
+  assert.deepEqual(swapFetch.calls[2].body.generationConfig.thinkingConfig, { thinkingLevel: 'MINIMAL' });
+
+  // 400 rejecting thinkingConfig strips it and remembers for that model/endpoint.
+  _forgetThinkingRefusals();
+  const rejectFetch = fakeFetch([
+    { status: 400, body: { error: { message: 'Unknown name "thinkingLevel" at generation_config.thinking_config' } } },
+    ok({ candidates: [{ content: { parts: [{ text: ANSWER }] }, finishReason: 'STOP' }] }),
+    ok({ candidates: [{ content: { parts: [{ text: ANSWER }] }, finishReason: 'STOP' }] })
+  ]);
+  const rRej = await gemini.invoke({ cfg: {}, prompt: 'P', env, model: 'gemini-3.9-custom', thinking: 'low', fetch: rejectFetch });
+  assert.equal(rRej.code, 0, rRej.stderr);
+  assert.deepEqual(rejectFetch.calls[0].body.generationConfig.thinkingConfig, { thinkingLevel: 'LOW' });
+  assert.equal(rejectFetch.calls[1].body.generationConfig.thinkingConfig, undefined);
+  await gemini.invoke({ cfg: {}, prompt: 'P', env, model: 'gemini-3.9-custom', thinking: 'low', fetch: rejectFetch });
+  assert.equal(rejectFetch.calls[2].body.generationConfig.thinkingConfig, undefined);
+  _forgetThinkingRefusals();
 });

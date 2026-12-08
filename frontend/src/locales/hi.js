@@ -6384,4 +6384,5 @@ export default {
   "the AI provider": "AI प्रदाता",
   "your local model": "आपका लोकल मॉडल",
   "{0} was busy ({1}). Retrying ({2} of {3})…": "{0} व्यस्त था ({1})। फिर से कोशिश ({2}/{3})…",
+  "{0} was unavailable, so openGym switched to {1}.": "{0} उपलब्ध नहीं था, इसलिए openGym ने {1} पर बदल दिया।"
 }

@@ -6316,4 +6316,5 @@ export default {
   "the AI provider": "AIプロバイダ",
   "your local model": "ローカルモデル",
   "{0} was busy ({1}). Retrying ({2} of {3})…": "{0} が混雑しています ({1})。再試行中 ({2}/{3})…",
+  "{0} was unavailable, so openGym switched to {1}.": "{0} が利用できなかったため、openGym は {1} に切り替えました。"
 }

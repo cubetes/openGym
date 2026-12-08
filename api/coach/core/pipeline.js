@@ -18,6 +18,8 @@ import { classifyFailure, redact } from './failure.js';
 import { validatePlan, validateReview, validateDebrief, validateAsk, validateAdapt, validateVoice } from './validate.js';
 import { isChangeList, changesOntoPlan } from './refine-changes.js';
 
+const THINKING_BY_TASK = { voice: 'minimal', ask: 'low', adapt: 'low', debrief: 'low' };
+
 /**
  * One attempt: prompt → provider → parse → validate.
  *
@@ -30,11 +32,13 @@ export async function attemptOnce({ adapter, cfg, kind, payload, model, timeoutM
   const progress = onProgress || invokeOpts.onProgress || null;
   const parts = buildPromptParts(kind, payload, repair);
   const split = adapter.spawns === false;
+  const thinking = invokeOpts.thinking !== undefined ? invokeOpts.thinking : (THINKING_BY_TASK[parts.task] || null);
   const r = await adapter.invoke({
     cfg,
     prompt: split ? parts.user : parts.system + '\n\n---\n\n' + parts.user,
     ...(split ? { system: parts.system, schema: SCHEMAS[parts.task] || null } : {}),
     model: model || null, timeoutMs, ...invokeOpts,
+    ...(thinking ? { thinking } : {}),
     ...(progress ? { onProgress: progress } : {})
   });
 

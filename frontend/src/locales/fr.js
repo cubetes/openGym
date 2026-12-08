@@ -6384,4 +6384,5 @@ export default {
   "the AI provider": "le fournisseur d’IA",
   "your local model": "ton modèle local",
   "{0} was busy ({1}). Retrying ({2} of {3})…": "{0} était occupé ({1}). Nouvel essai ({2} sur {3})…",
+  "{0} was unavailable, so openGym switched to {1}.": "{0} était indisponible, openGym est donc passé à {1}."
 }

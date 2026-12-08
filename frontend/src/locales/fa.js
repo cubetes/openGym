@@ -6350,4 +6350,5 @@ export default {
   "the AI provider": "ارائه‌دهنده هوش مصنوعی",
   "your local model": "مدل محلی شما",
   "{0} was busy ({1}). Retrying ({2} of {3})…": "{0} شلوغ بود ({1}). تلاش مجدد ({2} از {3})…",
+  "{0} was unavailable, so openGym switched to {1}.": "{0} در دسترس نبود، بنابراین openGym به {1} تغییر داد."
 }

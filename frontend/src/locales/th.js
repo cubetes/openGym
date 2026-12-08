@@ -6395,4 +6395,5 @@ export default {
   "the AI provider": "ผู้ให้บริการ AI",
   "your local model": "โมเดลในเครื่องของคุณ",
   "{0} was busy ({1}). Retrying ({2} of {3})…": "{0} ไม่ว่าง ({1}) กำลังลองใหม่ ({2}/{3})…",
+  "{0} was unavailable, so openGym switched to {1}.": "{0} ไม่พร้อมใช้งาน openGym จึงสลับไปใช้ {1}"
 }

@@ -6384,4 +6384,5 @@ export default {
   "the AI provider": "AI 제공업체",
   "your local model": "로컬 모델",
   "{0} was busy ({1}). Retrying ({2} of {3})…": "{0} 사용량 혼잡 ({1}). 다시 시도 중 ({2}/{3})…",
+  "{0} was unavailable, so openGym switched to {1}.": "{0} 모델을 사용할 수 없어 openGym이 {1}(으)로 전환했습니다."
 }

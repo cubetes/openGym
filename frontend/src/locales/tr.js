@@ -6384,4 +6384,5 @@ export default {
   "the AI provider": "yapay zekâ sağlayıcısı",
   "your local model": "yerel modelin",
   "{0} was busy ({1}). Retrying ({2} of {3})…": "{0} meşguldü ({1}). Yeniden deneniyor ({2}/{3})…",
+  "{0} was unavailable, so openGym switched to {1}.": "{0} kullanılamadığı için openGym {1} modeline geçti."
 }

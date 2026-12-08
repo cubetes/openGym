@@ -6388,4 +6388,5 @@ export default {
   "the AI provider": "ИИ-провайдер",
   "your local model": "ваша локальная модель",
   "{0} was busy ({1}). Retrying ({2} of {3})…": "{0} перегружен ({1}). Повтор ({2} из {3})…",
+  "{0} was unavailable, so openGym switched to {1}.": "Модель {0} была недоступна, поэтому openGym переключился на {1}."
 }

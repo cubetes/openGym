@@ -6380,4 +6380,5 @@ export default {
   "the AI provider": "DI tiekėjas",
   "your local model": "jūsų vietinis modelis",
   "{0} was busy ({1}). Retrying ({2} of {3})…": "{0} buvo užimtas ({1}). Bandoma dar kartą ({2} iš {3})…",
+  "{0} was unavailable, so openGym switched to {1}.": "{0} buvo nepasiekiamas, todėl openGym perėjo prie {1}."
 }

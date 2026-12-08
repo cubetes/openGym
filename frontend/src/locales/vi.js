@@ -6350,4 +6350,5 @@ export default {
   "the AI provider": "nhà cung cấp AI",
   "your local model": "mô hình cục bộ của bạn",
   "{0} was busy ({1}). Retrying ({2} of {3})…": "{0} đang bận ({1}). Đang thử lại ({2}/{3})…",
+  "{0} was unavailable, so openGym switched to {1}.": "{0} không khả dụng nên openGym đã chuyển sang {1}."
 };

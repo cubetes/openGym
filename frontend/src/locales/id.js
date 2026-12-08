@@ -6349,4 +6349,5 @@ export default {
   "the AI provider": "penyedia AI",
   "your local model": "model lokalmu",
   "{0} was busy ({1}). Retrying ({2} of {3})…": "{0} sedang sibuk ({1}). Mencoba lagi ({2} dari {3})…",
+  "{0} was unavailable, so openGym switched to {1}.": "{0} tidak tersedia, jadi openGym beralih ke {1}."
 };

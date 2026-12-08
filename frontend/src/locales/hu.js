@@ -6387,4 +6387,5 @@ export default {
   "the AI provider": "az AI szolgáltató",
   "your local model": "a helyi modelled",
   "{0} was busy ({1}). Retrying ({2} of {3})…": "{0} foglalt volt ({1}). Újrapróbálkozás ({2} / {3})…",
+  "{0} was unavailable, so openGym switched to {1}.": "A(z) {0} nem volt elérhető, ezért az openGym átváltott erre: {1}."
 }

@@ -47,6 +47,7 @@ const local = async () => {
       if (ev.scheduled) { if (ev.kind === 'ready') announceProposal(ev.pending); return }
       if (ev.kind === 'failed') toast(jobErrorText(ev.errorClass, ev.detail))
       else if (ev.kind === 'resumed') toast(t('The connection dropped while openGym was in the background. The Coach picked up where it left off.'))
+      else if (ev.kind === 'swapped') toast(t('{0} was unavailable, so openGym switched to {1}.', ev.from, ev.to))
       else if (ev.kind === 'nochange') toast(t('Nothing to change right now: {0}', String(ev.reading || '').slice(0, 140)))
     })
   }

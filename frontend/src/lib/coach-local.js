@@ -45,7 +45,7 @@ export const ADAPTERS = { anthropic, openai, gemini, minimax, openrouter, compat
 export const TIMEOUT_MS = 10 * 60000
 export const LOCAL_ENDPOINT_TIMEOUT_MS = 25 * 60000
 export const VOICE_TIMEOUT_MS = 90000
-export const VOICE_MAX_TOKENS = 2048
+export const VOICE_MAX_TOKENS = 4096
 export const timeoutFor = provider => (provider === 'compatible' ? LOCAL_ENDPOINT_TIMEOUT_MS : TIMEOUT_MS)
 const PENDING_DAYS = 14
 const HANDLE_LENGTH = 16
@@ -313,7 +313,11 @@ async function run(S, kind, opts, d, adapter, curJob, ctl) {
   // The saved model was refused and another one answered (#758): keep that one, so the next
   // launch does not pay for the same 404 again. The setup screen shows the new name.
   const swapped = model && modelSubstitute(d.provider, cfgOf(d), model)
-  if (swapped && swapped !== d.model) await saveCoachDevice({ model: swapped })
+  if (swapped && swapped !== d.model) {
+    await saveCoachDevice({ model: swapped })
+    devLog('coach', `model swapped ${model} -> ${swapped}`)
+    if (notify && !opts.scheduled) notify({ kind: 'swapped', from: model, to: swapped })
+  }
   // …and the request shape that endpoint took, the same way. Only a job that got an answer
   // teaches anything: compatProfile is cleared when every fallback was refused.
   const used = swapped || model

@@ -6377,4 +6377,5 @@ export default {
   "the AI provider": "AI 服務商",
   "your local model": "你的本機模型",
   "{0} was busy ({1}). Retrying ({2} of {3})…": "{0} 正忙 ({1})，正在重試 ({2}/{3})…",
+  "{0} was unavailable, so openGym switched to {1}.": "{0} 無法使用，openGym 已切換為 {1}。"
 }

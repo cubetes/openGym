@@ -6350,4 +6350,5 @@ export default {
   "the AI provider": "poskytovatel AI",
   "your local model": "váš místní model",
   "{0} was busy ({1}). Retrying ({2} of {3})…": "{0} byl zaneprázdněn ({1}). Opakuji ({2} z {3})…",
+  "{0} was unavailable, so openGym switched to {1}.": "Model {0} nebyl dostupný, takže openGym přešel na {1}."
 }

@@ -6439,4 +6439,5 @@ export default {
   "the AI provider": "مزوّد الذكاء الاصطناعي",
   "your local model": "نموذجك المحلي",
   "{0} was busy ({1}). Retrying ({2} of {3})…": "{0} مشغول ({1}). جارٍ إعادة المحاولة ({2} من {3})…",
+  "{0} was unavailable, so openGym switched to {1}.": "{0} لم يكن متاحا، فانتقل openGym إلى {1}."
 }
