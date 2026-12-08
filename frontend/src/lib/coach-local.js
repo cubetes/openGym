@@ -52,6 +52,8 @@ const HANDLE_LENGTH = 16
 
 let job = null
 let jobCtl = null
+let commit = null
+let committing = null
 let lastError = null
 let last = null   // how the most recent job ended — the same shape the server's status() reports
 // Reported to the screens through the same status shape the server answers with; a toast is
@@ -172,7 +174,13 @@ export async function localResolve(body) {
   await saveCoachDevice({ pending: d.pending?.kind === 'ask' || d.pending?.kind === 'adapt' ? waitingProposal(d.pending.prev) : null })
   return { ok: true }
 }
-export async function localForget() { job = null; lastError = null; await saveCoachDevice({ pending: null, voice: null, daily: null, reviewedAt: null }); return { ok: true } }
+export async function localForget() {
+  try { jobCtl?.abort() } catch {}
+  jobCtl = null; job = null; committing = null; lastError = null; last = null
+  await commit?.catch(() => {})
+  await saveCoachDevice({ pending: null, voice: null, daily: null, reviewedAt: null })
+  return { ok: true }
+}
 
 export async function localDisclosure() {
   const d = await loadCoachDevice()
@@ -223,7 +231,7 @@ const DROPPED = new Set(['cutoff', 'unreachable'])
 /* ---------- running a job ---------- */
 
 export function localCancel(id) {
-  if (!job || (id && job.id !== id)) return { ok: false }
+  if (!job || committing === job.id || (id && job.id !== id)) return { ok: false }
   const cur = job
   job = null
   try { jobCtl?.abort() } catch {}
@@ -233,6 +241,13 @@ export function localCancel(id) {
     last = { id: cur.id, kind: cur.kind, outcome: 'cancelled', errorClass: null, at: Date.now() }
   }
   return { ok: true }
+}
+
+const runCommit = (curJob, fn) => {
+  committing = curJob.id
+  const p = fn()
+  commit = p
+  return p.finally(() => { if (commit === p) commit = null })
 }
 
 async function start(S, kind, opts) {
@@ -262,17 +277,25 @@ async function start(S, kind, opts) {
   }).finally(() => {
     if (jobCtl === ctl) jobCtl = null
     if (job?.id === curJob.id) job = null
+    if (committing === curJob.id) committing = null
   })
   return { job: curJob }
 }
 
 async function run(S, kind, opts, d, adapter, curJob, ctl) {
   const key = await getApiKey()
+  if (ctl.signal.aborted) return
+  const h = await handle()
+  if (ctl.signal.aborted) return
   // Web research on a chat question, with a provider that can search and the person's switch on.
   const useWeb = kind === 'ask' && !!HTTP_PROVIDERS[d.provider]?.web && S.coach?.web === true
   const payload = payloadLib.build(S, {
+<<<<<<< HEAD
     handle: await handle(), kind, intake: opts.intake, note: opts.note, refine: opts.refine, previous: opts.previous, workoutId: opts.workoutId, today: opts.today, focus: opts.focus,
     routineId: opts.routineId, voiceStyle: opts.voiceStyle,
+=======
+    handle: h, kind, intake: opts.intake, note: opts.note, refine: opts.refine, previous: opts.previous, workoutId: opts.workoutId, today: opts.today, focus: opts.focus,
+>>>>>>> c82656cf7 (coach: guard cancel/forget commit boundaries, aborted nativeFetch, and short-delay 429 retries)
     vitals: opts.vitals || null, web: useWeb, routines: opts.routines || null,
     lang: getLang()   // what the app shows, which a profile that never picked a language does not store (#303)
   })
@@ -310,11 +333,13 @@ async function run(S, kind, opts, d, adapter, curJob, ctl) {
     if (notify && !opts.scheduled) notify({ kind: 'resumed' })
     attempt = await ask()
   }
+  if (ctl.signal.aborted) return
   // The saved model was refused and another one answered (#758): keep that one, so the next
   // launch does not pay for the same 404 again. The setup screen shows the new name.
   const swapped = model && modelSubstitute(d.provider, cfgOf(d), model)
   if (swapped && swapped !== d.model) {
     await saveCoachDevice({ model: swapped })
+    if (ctl.signal.aborted) return
     devLog('coach', `model swapped ${model} -> ${swapped}`)
     if (notify && !opts.scheduled) notify({ kind: 'swapped', from: model, to: swapped })
   }
@@ -337,43 +362,49 @@ async function run(S, kind, opts, d, adapter, curJob, ctl) {
       : null)
     devLog('coach', `failed kind=${kind} class=${attempt.errorClass}${detail ? ` detail=${redactNetError(detail)}` : ''}`)
     if (kind === 'voice') {
-      await saveCoachDevice({ voice: { id: curJob.id, outcome: 'failed', errorClass: attempt.errorClass, ...(detail ? { detail } : {}), at: Date.now() } })
+      await runCommit(curJob, () => saveCoachDevice({ voice: { id: curJob.id, outcome: 'failed', errorClass: attempt.errorClass, ...(detail ? { detail } : {}), at: Date.now() } }))
       return
     }
-    lastError = { errorClass: attempt.errorClass, detail }
-    last = { id: curJob.id, kind, outcome: 'failed', errorClass: attempt.errorClass, at: Date.now() }
     // A failure no retry fixes settles the round, as on the server (core/due.js); a passing one
     // waits a quarter of an hour before the schedule tries again, instead of every minute.
-    if (kind === 'review' && FINAL_FAILURES.has(attempt.errorClass)) await markReviewed()
-    else if (kind === 'review' && opts.scheduled) scheduledFailAt = Date.now()
+    if (kind === 'review' && FINAL_FAILURES.has(attempt.errorClass)) await runCommit(curJob, markReviewed)
+    else { committing = curJob.id; if (kind === 'review' && opts.scheduled) scheduledFailAt = Date.now() }
+    if (ctl.signal.aborted) return
+    lastError = { errorClass: attempt.errorClass, detail }
+    last = { id: curJob.id, kind, outcome: 'failed', errorClass: attempt.errorClass, at: Date.now() }
     if (notify) notify({ kind: 'failed', errorClass: attempt.errorClass, detail, scheduled: !!opts.scheduled })
     return
   }
   if (attempt.nochange) {
     devLog('coach', `done kind=${kind} outcome=nochange`)
+    if (kind === 'review') await runCommit(curJob, markReviewed)
+    else committing = curJob.id
+    if (ctl.signal.aborted) return
     last = { id: curJob.id, kind, outcome: 'nochange', errorClass: null, at: Date.now(), reading: attempt.reading }
-    if (kind === 'review') await markReviewed()
     if (notify) notify({ kind: 'nochange', reading: attempt.reading, scheduled: !!opts.scheduled })
     return
   }
   if (kind === 'voice') {
     devLog('coach', `voice ready id=${curJob.id} routine=${payload.routine?.id || ''}`)
-    await saveCoachDevice({ voice: { id: curJob.id, outcome: 'ready', createdAt: Date.now(), ...attempt.result } })
+    await runCommit(curJob, () => saveCoachDevice({ voice: { id: curJob.id, outcome: 'ready', createdAt: Date.now(), ...attempt.result } }))
     return
   }
   // A question whose answer is a plan or a change-set (core/ask-actions.js) waits as that kind.
   const as = attempt.kind || kind
   devLog('coach', `done kind=${kind} outcome=${as}`)
+  const prev = as === 'ask' || as === 'adapt' ? waitingProposal((await loadCoachDevice()).pending) : undefined
+  if (ctl.signal.aborted) return
   const pending = {
     id: curJob.id, kind: as, createdAt: Date.now(), expiresAt: Date.now() + PENDING_DAYS * 86400000,
     planHash: planHash(S), iteration: opts.iteration || 1,
     ...(kind === 'debrief' ? { workout: workoutMetaOf(S, opts.workoutId) } : {}),
-    ...(as === 'ask' || as === 'adapt' ? { prev: waitingProposal((await loadCoachDevice()).pending) } : {}),
+    ...(as === 'ask' || as === 'adapt' ? { prev } : {}),
     ...(as !== kind ? { from: kind } : {}),
     ...(kind === 'adapt' ? { activeId: opts.activeId || null, focus: payload.focus } : {}),
     ...attempt.result
   }
-  await saveCoachDevice({ pending, ...(kind === 'review' ? { reviewedAt: Date.now() } : {}) })
+  await runCommit(curJob, () => saveCoachDevice({ pending, ...(kind === 'review' ? { reviewedAt: Date.now() } : {}) }))
+  if (ctl.signal.aborted) return
   last = { id: curJob.id, kind, outcome: 'ready', errorClass: null, at: Date.now() }
   if (notify) notify({ kind: 'ready', pending, scheduled: !!opts.scheduled })
 }
@@ -392,5 +423,5 @@ function workoutMetaOf(S, workoutId) {
 // Test seam.
 export function _resetLocal() {
   try { jobCtl?.abort() } catch {}
-  job = null; jobCtl = null; lastError = null; last = null; inBackground = false; wentBackground = false; foregroundWaiters.length = 0
+  job = null; jobCtl = null; commit = null; committing = null; lastError = null; last = null; inBackground = false; wentBackground = false; foregroundWaiters.length = 0
 }

@@ -957,6 +957,32 @@ test('permanent 429 quota exhaustion fails without retrying, while transient 429
   assert.equal(rSpent.code, 1);
   assert.equal(spent.calls.length, 1, 'quota exhaustion does not retry');
 
+  const insufficient = fakeFetch([{ status: 429, body: { error: { code: 'insufficient_quota', message: 'You exceeded your current quota. Please retry in 1s.' } } }]);
+  const rInsuff = await openai.invoke({ cfg: {}, prompt: 'P', env, fetch: insufficient, retryDelayMs: 0 });
+  assert.equal(rInsuff.code, 1);
+  assert.equal(insufficient.calls.length, 1, 'insufficient_quota never retries');
+
+  const longDelay = fakeFetch([{ status: 429, body: { error: { message: 'You exceeded your current quota. Please retry in 6m.' } } }]);
+  const rLong = await gemini.invoke({ cfg: {}, prompt: 'P', env, fetch: longDelay, retryDelayMs: 0 });
+  assert.equal(rLong.code, 1);
+  assert.equal(longDelay.calls.length, 1, 'delay over five minutes is terminal');
+
+  const shortText = fakeFetch([
+    { status: 429, body: { error: { message: 'You exceeded your current quota, please check your plan and billing details. Please retry in 900.2ms.' } } },
+    ok({ candidates: [{ content: { parts: [{ text: ANSWER }] }, finishReason: 'STOP' }] })
+  ]);
+  const rShortText = await gemini.invoke({ cfg: {}, prompt: 'P', env, fetch: shortText, retryDelayMs: 0 });
+  assert.equal(rShortText.code, 0, rShortText.stderr);
+  assert.equal(shortText.calls.length, 2, 'Gemini 429 with quota wording and short text delay retries');
+
+  const shortRetryInfo = fakeFetch([
+    { status: 429, body: { error: { message: 'You exceeded your current quota, please check your plan and billing details.', details: [{ '@type': 'type.googleapis.com/google.rpc.RetryInfo', retryDelay: '1.5s' }] } } },
+    ok({ candidates: [{ content: { parts: [{ text: ANSWER }] }, finishReason: 'STOP' }] })
+  ]);
+  const rShortInfo = await gemini.invoke({ cfg: {}, prompt: 'P', env, fetch: shortRetryInfo, retryDelayMs: 0 });
+  assert.equal(rShortInfo.code, 0, rShortInfo.stderr);
+  assert.equal(shortRetryInfo.calls.length, 2, 'Gemini 429 with quota wording and short RetryInfo delay retries');
+
   const events = [];
   const f = fakeFetch([
     { status: 503, body: { error: { message: 'overloaded' } } },

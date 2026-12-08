@@ -458,7 +458,7 @@ export function httpAdapter(spec) {
             transientRetries = 0;
             continue;
           }
-          const quotaSpent = status === 429 && isQuotaExhausted(msg);
+          const quotaSpent = status === 429 && isQuotaExhausted(spec.errorMessage(data) || text, data);
           if (!reasoningRefusal && !quotaSpent && RETRY_STATUSES.has(status) && transientRetries < RETRY_DELAYS_MS.length && !(signal && signal.aborted)) {
             report({ stage: 'retrying', status, attempt: transientRetries + 2, maxAttempts: RETRY_DELAYS_MS.length + 1 });
             await sleep(opts.retryDelayMs != null ? opts.retryDelayMs : RETRY_DELAYS_MS[transientRetries], signal);
