@@ -6422,4 +6422,13 @@ export default {
   "Filtered": "Filtrerad",
   "In flight…": "Pågår…",
   "Tap a host to filter the list below.": "Tryck på en värd för att filtrera listan nedan.",
+  "Checking the answer…": "Kontrollerar svaret…",
+  "Connection dropped. Retrying ({0} of {1})…": "Anslutningen bröts. Försöker igen ({0} av {1})…",
+  "Fixing formatting (second try)…": "Rättar formatet (andra försöket)…",
+  "Keep openGym open while it answers. Leaving the app can drop the connection.": "Håll openGym öppet medan den svarar. Att lämna appen kan bryta anslutningen.",
+  "Receiving answer…": "Tar emot svar…",
+  "Waiting on {0} ({1})…": "Väntar på {0} ({1})…",
+  "the AI provider": "AI-leverantören",
+  "your local model": "din lokala modell",
+  "{0} was busy ({1}). Retrying ({2} of {3})…": "{0} var upptagen ({1}). Försöker igen ({2} av {3})…",
 }

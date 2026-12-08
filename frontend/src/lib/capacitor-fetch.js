@@ -11,14 +11,20 @@
 //
 // Only the subset the adapters use is implemented: method, headers, a JSON body, an abort
 // signal, and a response with ok/status/text()/json().
-import { finishRequest, logRequest } from './net-log.js'
+import { addressOf, finishRequest, logRequest, redactNetError } from './net-log.js'
+import { devLog } from './dev-log.js'
 
 export async function nativeFetch(url, init = {}) {
   let cap = null
   try { cap = await import('@capacitor/core') } catch { /* not a Capacitor build */ }
   if (!cap || !cap.Capacitor || !cap.Capacitor.isNativePlatform()) return fetch(url, init)
   // Past the WebView, so the page's own wrappers never see it: Settings → Network log (lib/net-log.js).
-  const reqId = logRequest(url, { method: init.method || 'GET', via: 'native' })
+  const method = init.method || 'GET'
+  const reqId = logRequest(url, { method, via: 'native' })
+  const addr = addressOf(url)
+  const target = addr ? `${addr.host}${addr.path}` : 'local'
+  const t0 = Date.now()
+  devLog('http', `-> ${method} ${target}`)
 
   const headers = { ...(init.headers || {}) }
   let data = init.body
@@ -40,11 +46,14 @@ export async function nativeFetch(url, init = {}) {
   try {
     res = init.signal ? await Promise.race([request, abortOf(init.signal)]) : await request
   } catch (e) {
-    finishRequest(reqId, { ok: false, error: e?.name === 'AbortError' ? 'aborted' : (e?.message || 'failed') })
+    const errText = e?.name === 'AbortError' ? 'aborted' : redactNetError(e?.message || 'failed')
+    finishRequest(reqId, { ok: false, error: errText })
+    devLog('http', `xx ${method} ${target} (${Date.now() - t0}ms) ${errText}`)
     throw e
   }
   const ok = res.status >= 200 && res.status < 300
   finishRequest(reqId, { status: res.status, ok })
+  devLog('http', `<- ${res.status} ${method} ${target} (${Date.now() - t0}ms)`)
   const text = typeof res.data === 'string' ? res.data : res.data == null ? '' : JSON.stringify(res.data)
   // Headers and the final URL as well: lib/api.js tells a Cloudflare Access refusal by them (#1529).
   const hdrs = {}

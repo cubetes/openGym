@@ -6395,4 +6395,13 @@ export default {
   "Filtered": "Gefiltert",
   "In flight…": "Läuft…",
   "Tap a host to filter the list below.": "Tippe auf einen Host, um die Liste unten zu filtern.",
+  "Checking the answer…": "Antwort wird geprüft…",
+  "Connection dropped. Retrying ({0} of {1})…": "Verbindung abgebrochen. Neuer Versuch ({0} von {1})…",
+  "Fixing formatting (second try)…": "Formatierung wird korrigiert (zweiter Versuch)…",
+  "Keep openGym open while it answers. Leaving the app can drop the connection.": "Lass openGym geöffnet, bis eine Antwort kommt. Ein Wechsel der App kann die Verbindung trennen.",
+  "Receiving answer…": "Antwort wird empfangen…",
+  "Waiting on {0} ({1})…": "Warte auf {0} ({1})…",
+  "the AI provider": "dem KI-Anbieter",
+  "your local model": "deinem lokalen Modell",
+  "{0} was busy ({1}). Retrying ({2} of {3})…": "{0} war ausgelastet ({1}). Neuer Versuch ({2} von {3})…",
 }

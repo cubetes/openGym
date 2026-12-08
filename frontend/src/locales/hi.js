@@ -6375,4 +6375,13 @@ export default {
   "Filtered": "फ़िल्टर किया गया",
   "In flight…": "जारी है…",
   "Tap a host to filter the list below.": "नीचे दी गई सूची फ़िल्टर करने के लिए होस्ट पर टैप करें।",
+  "Checking the answer…": "उत्तर जांचा जा रहा है…",
+  "Connection dropped. Retrying ({0} of {1})…": "कनेक्शन टूट गया। फिर से कोशिश ({0}/{1})…",
+  "Fixing formatting (second try)…": "फ़ॉर्मैटिंग सुधारी जा रही है (दूसरी कोशिश)…",
+  "Keep openGym open while it answers. Leaving the app can drop the connection.": "उत्तर मिलने तक openGym खुला रखें। ऐप छोड़ने पर कनेक्शन टूट सकता है।",
+  "Receiving answer…": "उत्तर मिल रहा है…",
+  "Waiting on {0} ({1})…": "{0} ({1}) की प्रतीक्षा…",
+  "the AI provider": "AI प्रदाता",
+  "your local model": "आपका लोकल मॉडल",
+  "{0} was busy ({1}). Retrying ({2} of {3})…": "{0} व्यस्त था ({1})। फिर से कोशिश ({2}/{3})…",
 }

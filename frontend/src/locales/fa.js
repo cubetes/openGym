@@ -6341,4 +6341,13 @@ export default {
   "Filtered": "فیلترشده",
   "In flight…": "در حال انجام…",
   "Tap a host to filter the list below.": "برای فیلتر کردن فهرست زیر، روی یک میزبان بزنید.",
+  "Checking the answer…": "در حال بررسی پاسخ…",
+  "Connection dropped. Retrying ({0} of {1})…": "اتصال قطع شد. تلاش مجدد ({0} از {1})…",
+  "Fixing formatting (second try)…": "در حال اصلاح قالب‌بندی (تلاش دوم)…",
+  "Keep openGym open while it answers. Leaving the app can drop the connection.": "هنگام پاسخ دادن، openGym را باز نگه دارید. خروج از برنامه ممکن است اتصال را قطع کند.",
+  "Receiving answer…": "در حال دریافت پاسخ…",
+  "Waiting on {0} ({1})…": "در انتظار {0} ({1})…",
+  "the AI provider": "ارائه‌دهنده هوش مصنوعی",
+  "your local model": "مدل محلی شما",
+  "{0} was busy ({1}). Retrying ({2} of {3})…": "{0} شلوغ بود ({1}). تلاش مجدد ({2} از {3})…",
 }

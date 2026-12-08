@@ -6386,4 +6386,13 @@ export default {
   "Filtered": "กรองแล้ว",
   "In flight…": "กำลังส่ง…",
   "Tap a host to filter the list below.": "แตะโฮสต์เพื่อกรองรายการด้านล่าง",
+  "Checking the answer…": "กำลังตรวจสอบคำตอบ…",
+  "Connection dropped. Retrying ({0} of {1})…": "การเชื่อมต่อขาด กำลังลองใหม่ ({0}/{1})…",
+  "Fixing formatting (second try)…": "กำลังแก้ไขรูปแบบ (ครั้งที่สอง)…",
+  "Keep openGym open while it answers. Leaving the app can drop the connection.": "เปิด openGym ค้างไว้ระหว่างรอคำตอบ การออกจากแอปอาจทำให้การเชื่อมต่อหลุด",
+  "Receiving answer…": "กำลังรับคำตอบ…",
+  "Waiting on {0} ({1})…": "กำลังรอ {0} ({1})…",
+  "the AI provider": "ผู้ให้บริการ AI",
+  "your local model": "โมเดลในเครื่องของคุณ",
+  "{0} was busy ({1}). Retrying ({2} of {3})…": "{0} ไม่ว่าง ({1}) กำลังลองใหม่ ({2}/{3})…",
 }

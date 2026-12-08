@@ -6378,4 +6378,13 @@ export default {
   "Filtered": "Szűrve",
   "In flight…": "Folyamatban…",
   "Tap a host to filter the list below.": "Koppints egy kiszolgálóra az alábbi lista szűréséhez.",
+  "Checking the answer…": "Válasz ellenőrzése…",
+  "Connection dropped. Retrying ({0} of {1})…": "Megszakadt a kapcsolat. Újrapróbálkozás ({0} / {1})…",
+  "Fixing formatting (second try)…": "Formázás javítása (második próba)…",
+  "Keep openGym open while it answers. Leaving the app can drop the connection.": "Hagyd nyitva az openGym-et, míg válaszol. Ha elhagyod az appot, a kapcsolat megszakadhat.",
+  "Receiving answer…": "Válasz fogadása…",
+  "Waiting on {0} ({1})…": "Várakozás: {0} ({1})…",
+  "the AI provider": "az AI szolgáltató",
+  "your local model": "a helyi modelled",
+  "{0} was busy ({1}). Retrying ({2} of {3})…": "{0} foglalt volt ({1}). Újrapróbálkozás ({2} / {3})…",
 }

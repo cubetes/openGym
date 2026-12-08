@@ -20,7 +20,7 @@ const subs = new Set()
 
 const notify = () => subs.forEach(fn => { try { fn() } catch { /* a listener's own trouble */ } })
 
-function redactNetError(msg) {
+export function redactNetError(msg) {
   return String(msg == null ? '' : msg)
     .replace(/\b(sk|pk|rk|ak)-[A-Za-z0-9_-]{8,}/g, '$1-…')
     .replace(/\bAIza[0-9A-Za-z_-]{10,}/g, 'AIza…')

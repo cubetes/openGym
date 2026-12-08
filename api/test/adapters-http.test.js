@@ -949,3 +949,24 @@ test('a connection dropped before any answer is asked again; a setup error is no
   await compatible.invoke({ cfg: cfgCompat, prompt: 'P', env: {}, model: 'm', fetch: refused, retryDelayMs: 0 });
   assert.equal(refused.calls.length, 1);
 });
+
+test('permanent 429 quota exhaustion fails without retrying, while transient 429 emits retrying progress', async () => {
+  const spent = fakeFetch([{ status: 429, body: { error: { message: 'You exceeded your current quota, please check your plan and billing details.' } } }]);
+  const rSpent = await gemini.invoke({ cfg: {}, prompt: 'P', env, fetch: spent, retryDelayMs: 0 });
+  assert.equal(rSpent.code, 1);
+  assert.equal(spent.calls.length, 1, 'quota exhaustion does not retry');
+
+  const events = [];
+  const f = fakeFetch([
+    { status: 503, body: { error: { message: 'overloaded' } } },
+    ok({ choices: [{ message: { content: ANSWER }, finish_reason: 'stop' }] })
+  ]);
+  const r = await attemptOnce({
+    adapter: openai, cfg: {}, kind: 'review', payload: { plan: { routines: [], week: {} } },
+    onProgress: ev => events.push(ev),
+    invokeOpts: { env, fetch: f, retryDelayMs: 0 }
+  }, null);
+  assert.equal(r.ok, true);
+  assert.deepEqual(events.map(e => e.stage), ['sending', 'retrying', 'sending', 'checking']);
+  assert.equal(events[1].status, 503);
+});

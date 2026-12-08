@@ -6341,4 +6341,13 @@ export default {
   "Filtered": "Đã lọc",
   "In flight…": "Đang thực hiện…",
   "Tap a host to filter the list below.": "Chạm vào máy chủ để lọc danh sách bên dưới.",
+  "Checking the answer…": "Đang kiểm tra câu trả lời…",
+  "Connection dropped. Retrying ({0} of {1})…": "Mất kết nối. Đang thử lại ({0}/{1})…",
+  "Fixing formatting (second try)…": "Đang sửa định dạng (lần thứ hai)…",
+  "Keep openGym open while it answers. Leaving the app can drop the connection.": "Hãy giữ openGym mở khi đang trả lời. Rời ứng dụng có thể làm rớt kết nối.",
+  "Receiving answer…": "Đang nhận câu trả lời…",
+  "Waiting on {0} ({1})…": "Đang chờ {0} ({1})…",
+  "the AI provider": "nhà cung cấp AI",
+  "your local model": "mô hình cục bộ của bạn",
+  "{0} was busy ({1}). Retrying ({2} of {3})…": "{0} đang bận ({1}). Đang thử lại ({2}/{3})…",
 };

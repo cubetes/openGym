@@ -52,6 +52,8 @@ const AUTH_WORDS = /(?:^|[^a-z0-9])(?:api[-_ ]?key|credential|unauthori[sz]ed|un
 /* Out of quota, as opposed to merely going too fast. Both are 429s; this only chooses which of
  * the two lines the person reads. */
 const QUOTA_EXHAUSTED = /\b(insufficient_quota|exceeded your current quota|credit balance|out of credit|billing|payment required|spend limit)\b/i;
+/** True when a 429 body indicates permanent quota exhaustion rather than a short per-minute spike. */
+export const isQuotaExhausted = text => QUOTA_EXHAUSTED.test(String(text || ''));
 const QUOTA_WORDS = /\b(quota|resource_exhausted|rate limit|too many requests|billing)\b/i;
 /* The shapes a schema-constrained request is refused with. `response_format` and `json_schema`
  * are ours; `additionalProperties` and `schema` are the validator's; `grammar` is a local

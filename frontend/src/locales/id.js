@@ -6340,4 +6340,13 @@ export default {
   "Filtered": "Difilter",
   "In flight…": "Berlangsung…",
   "Tap a host to filter the list below.": "Ketuk host untuk memfilter daftar di bawah.",
+  "Checking the answer…": "Memeriksa jawaban…",
+  "Connection dropped. Retrying ({0} of {1})…": "Koneksi terputus. Mencoba lagi ({0} dari {1})…",
+  "Fixing formatting (second try)…": "Memperbaiki format (percobaan kedua)…",
+  "Keep openGym open while it answers. Leaving the app can drop the connection.": "Biarkan openGym tetap terbuka saat menjawab. Keluar dari aplikasi dapat memutus koneksi.",
+  "Receiving answer…": "Menerima jawaban…",
+  "Waiting on {0} ({1})…": "Menunggu {0} ({1})…",
+  "the AI provider": "penyedia AI",
+  "your local model": "model lokalmu",
+  "{0} was busy ({1}). Retrying ({2} of {3})…": "{0} sedang sibuk ({1}). Mencoba lagi ({2} dari {3})…",
 };

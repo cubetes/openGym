@@ -6341,4 +6341,13 @@ export default {
   "Filtered": "Filtrováno",
   "In flight…": "Probíhá…",
   "Tap a host to filter the list below.": "Klepnutím na hostitele filtrujete seznam níže.",
+  "Checking the answer…": "Kontroluje se odpověď…",
+  "Connection dropped. Retrying ({0} of {1})…": "Spojení vypadlo. Opakuji ({0} z {1})…",
+  "Fixing formatting (second try)…": "Opravuje se formát (druhý pokus)…",
+  "Keep openGym open while it answers. Leaving the app can drop the connection.": "Nechte openGym otevřené, dokud odpoví. Opuštění aplikace může přerušit spojení.",
+  "Receiving answer…": "Přijímá se odpověď…",
+  "Waiting on {0} ({1})…": "Čekání na {0} ({1})…",
+  "the AI provider": "poskytovatel AI",
+  "your local model": "váš místní model",
+  "{0} was busy ({1}). Retrying ({2} of {3})…": "{0} byl zaneprázdněn ({1}). Opakuji ({2} z {3})…",
 }

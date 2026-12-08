@@ -4676,6 +4676,15 @@ export const PT_BR_OVERRIDES = {
   "Filtered": "Filtrado",
   "In flight…": "Em andamento…",
   "Tap a host to filter the list below.": "Toque em um servidor para filtrar a lista abaixo.",
+  "Checking the answer…": "Verificando a resposta…",
+  "Connection dropped. Retrying ({0} of {1})…": "A conexão caiu. Tentando novamente ({0} de {1})…",
+  "Fixing formatting (second try)…": "Corrigindo o formato (segunda tentativa)…",
+  "Keep openGym open while it answers. Leaving the app can drop the connection.": "Mantenha o openGym aberto enquanto responde. Sair do app pode derrubar a conexão.",
+  "Receiving answer…": "Recebendo resposta…",
+  "Waiting on {0} ({1})…": "Aguardando {0} ({1})…",
+  "the AI provider": "o provedor de IA",
+  "your local model": "seu modelo local",
+  "{0} was busy ({1}). Retrying ({2} of {3})…": "{0} estava ocupado ({1}). Tentando novamente ({2} de {3})…",
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

@@ -155,7 +155,10 @@ export function status(uid) {
     return { job: null, pending: null, voice: rec.voice || null, cap: capState(uid) };
   }
   return {
-    job: rec.current ? { id: rec.current.id, kind: rec.current.kind, state: rec.current.state, startedAt: rec.current.startedAt } : null,
+    job: rec.current ? {
+      id: rec.current.id, kind: rec.current.kind, state: rec.current.state, startedAt: rec.current.startedAt,
+      ...(stages.get(uid) ? { stage: stages.get(uid) } : {})
+    } : null,
     pending: rec.pending || null,
     voice: rec.voice || null,
     cap: capState(uid),
@@ -182,6 +185,7 @@ let running = 0;
 const inflight = new Set();     // uids with a job queued or running (FR-07 single-flight)
 const forgetSeq = new Map();    // uid → bumped by every clearUser; a job carries the value it saw at enqueue
 const aborts = new Map();       // uid → AbortController of the provider call in flight, for clearUser to pull
+const stages = new Map();       // uid → live pipeline stage ({ stage, model, attempt, status, ... })
 
 class CoachError extends Error {
   constructor(code, message) { super(message); this.code = code; }
@@ -427,6 +431,7 @@ async function execute(job) {
 
     const attempt = await runPipeline({
       adapter, cfg, kind: job.kind, payload, model: cfgStore.modelFor(cfg), timeoutMs: TIMEOUT_MS,
+      onProgress: ev => stages.set(job.uid, { ...ev, at: Date.now() }),
       // The HTTP adapters take the fetch and the abort signal they are given; the runtime
       // adapters ignore both.
       invokeOpts: { jobDir, env, fetch: fetchFor(TIMEOUT_MS), signal: ctl.signal, maxTokens: cfg.maxOutputTokens, ...(useWeb ? { web: true } : {}) }
@@ -463,6 +468,7 @@ async function execute(job) {
     };
     return finish(job, { outcome: 'ready', pending });
   } finally {
+    stages.delete(job.uid);
     aborts.delete(job.uid);
     if (jobDir) removeJobDir(jobDir, unprivilegedIds());
   }

@@ -6371,4 +6371,13 @@ export default {
   "Filtered": "Filtruojama",
   "In flight…": "Vyksta…",
   "Tap a host to filter the list below.": "Bakstelėkite serverį, kad išfiltruotumėte sąrašą žemiau.",
+  "Checking the answer…": "Tikrinamas atsakymas…",
+  "Connection dropped. Retrying ({0} of {1})…": "Ryšys nutrūko. Bandoma dar kartą ({0} iš {1})…",
+  "Fixing formatting (second try)…": "Taisomas formatas (antras bandymas)…",
+  "Keep openGym open while it answers. Leaving the app can drop the connection.": "Laikykite openGym atvirą, kol atsakys. Išėjus iš programėlės ryšys gali nutrūkti.",
+  "Receiving answer…": "Gaunamas atsakymas…",
+  "Waiting on {0} ({1})…": "Laukiama {0} ({1})…",
+  "the AI provider": "DI tiekėjas",
+  "your local model": "jūsų vietinis modelis",
+  "{0} was busy ({1}). Retrying ({2} of {3})…": "{0} buvo užimtas ({1}). Bandoma dar kartą ({2} iš {3})…",
 }

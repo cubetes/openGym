@@ -6375,4 +6375,13 @@ export default {
   "Filtered": "已筛选",
   "In flight…": "进行中…",
   "Tap a host to filter the list below.": "轻触主机以筛选下方列表。",
+  "Checking the answer…": "正在检查回复…",
+  "Connection dropped. Retrying ({0} of {1})…": "连接已断开，正在重试 ({0}/{1})…",
+  "Fixing formatting (second try)…": "正在修正格式（第二次尝试）…",
+  "Keep openGym open while it answers. Leaving the app can drop the connection.": "等待回复期间请保持 openGym 在前台打开，切换应用可能会断开连接。",
+  "Receiving answer…": "正在接收回复…",
+  "Waiting on {0} ({1})…": "正在等待 {0} ({1})…",
+  "the AI provider": "AI 服务商",
+  "your local model": "本地模型",
+  "{0} was busy ({1}). Retrying ({2} of {3})…": "{0} 正忙 ({1})，正在重试 ({2}/{3})…",
 }

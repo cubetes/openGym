@@ -6379,4 +6379,13 @@ export default {
   "Filtered": "Фильтр",
   "In flight…": "Выполняется…",
   "Tap a host to filter the list below.": "Нажмите на хост, чтобы отфильтровать список ниже.",
+  "Checking the answer…": "Проверка ответа…",
+  "Connection dropped. Retrying ({0} of {1})…": "Соединение оборвалось. Повтор ({0} из {1})…",
+  "Fixing formatting (second try)…": "Исправление формата (вторая попытка)…",
+  "Keep openGym open while it answers. Leaving the app can drop the connection.": "Не закрывайте openGym, пока идёт ответ. Выход из приложения может оборвать связь.",
+  "Receiving answer…": "Получение ответа…",
+  "Waiting on {0} ({1})…": "Ожидание {0} ({1})…",
+  "the AI provider": "ИИ-провайдер",
+  "your local model": "ваша локальная модель",
+  "{0} was busy ({1}). Retrying ({2} of {3})…": "{0} перегружен ({1}). Повтор ({2} из {3})…",
 }

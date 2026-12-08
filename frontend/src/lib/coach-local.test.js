@@ -18,7 +18,7 @@ const wire = { calls: [], answer: null }
 vi.mock('./capacitor-fetch.js', () => ({
   nativeFetch: async (url, init) => {
     wire.calls.push({ url, init, body: init.body ? JSON.parse(init.body) : null })
-    const a = typeof wire.answer === 'function' ? wire.answer(wire.calls.length, url, init) : wire.answer
+    const a = await (typeof wire.answer === 'function' ? wire.answer(wire.calls.length, url, init) : wire.answer)
     return { ok: a.status < 300, status: a.status, text: async () => JSON.stringify(a.body), json: async () => a.body }
   }
 }))
@@ -381,6 +381,23 @@ describe('Ask the Coach mid-workout, on a phone with its own key', () => {
     // Read: the slot gives back what was waiting before the question.
     await local.localResolve({ accepted: ['a0'] })
     expect((await local.localStatus()).pending).toBeNull()
+  })
+
+  it('tracks live stage updates and lets localCancel abort an active job cleanly', async () => {
+    let release
+    wire.answer = () => new Promise(resolve => { release = () => resolve(chat(JSON.stringify(review))) })
+    const { job } = await local.localReview(state())
+    for (let i = 0; i < 40 && wire.calls.length === 0; i++) await new Promise(r => setTimeout(r, 5))
+    const running = await local.localStatus()
+    expect(running.job?.id).toBe(job.id)
+    expect(running.job?.stage).toMatchObject({ stage: 'sending', provider: 'OpenAI API', model: 'gpt-t' })
+
+    expect(local.localCancel(job.id)).toEqual({ ok: true })
+    const after = await local.localStatus()
+    expect(after.job).toBeNull()
+    expect(after.lastError).toBeNull()
+    expect(after.last).toMatchObject({ id: job.id, outcome: 'cancelled' })
+    release?.()
   })
 })
 

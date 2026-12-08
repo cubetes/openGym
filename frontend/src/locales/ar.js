@@ -6430,4 +6430,13 @@ export default {
   "Filtered": "مُصفّى",
   "In flight…": "قيد التنفيذ…",
   "Tap a host to filter the list below.": "اضغط على مضيف لتصفية القائمة أدناه.",
+  "Checking the answer…": "جارٍ فحص الإجابة…",
+  "Connection dropped. Retrying ({0} of {1})…": "انقطع الاتصال. جارٍ إعادة المحاولة ({0} من {1})…",
+  "Fixing formatting (second try)…": "جارٍ إصلاح التنسيق (المحاولة الثانية)…",
+  "Keep openGym open while it answers. Leaving the app can drop the connection.": "أبقِ openGym مفتوحًا أثناء الإجابة. الخروج من التطبيق قد يقطع الاتصال.",
+  "Receiving answer…": "جارٍ استلام الإجابة…",
+  "Waiting on {0} ({1})…": "في انتظار {0} ({1})…",
+  "the AI provider": "مزوّد الذكاء الاصطناعي",
+  "your local model": "نموذجك المحلي",
+  "{0} was busy ({1}). Retrying ({2} of {3})…": "{0} مشغول ({1}). جارٍ إعادة المحاولة ({2} من {3})…",
 }

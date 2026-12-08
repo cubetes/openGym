@@ -6307,4 +6307,13 @@ export default {
   "Filtered": "絞り込み中",
   "In flight…": "通信中…",
   "Tap a host to filter the list below.": "ホストをタップして下のリストを絞り込みます。",
+  "Checking the answer…": "回答を確認中…",
+  "Connection dropped. Retrying ({0} of {1})…": "接続が切れました。再試行中 ({0}/{1})…",
+  "Fixing formatting (second try)…": "形式を修正中 (2回目)…",
+  "Keep openGym open while it answers. Leaving the app can drop the connection.": "回答が終わるまで openGym を開いたままにしてください。アプリを離れると接続が切れることがあります。",
+  "Receiving answer…": "回答を受信中…",
+  "Waiting on {0} ({1})…": "{0} ({1}) を待機中…",
+  "the AI provider": "AIプロバイダ",
+  "your local model": "ローカルモデル",
+  "{0} was busy ({1}). Retrying ({2} of {3})…": "{0} が混雑しています ({1})。再試行中 ({2}/{3})…",
 }

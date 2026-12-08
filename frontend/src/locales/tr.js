@@ -6375,4 +6375,13 @@ export default {
   "Filtered": "Filtrelendi",
   "In flight…": "Devam ediyor…",
   "Tap a host to filter the list below.": "Aşağıdaki listeyi filtrelemek için bir sunucuya dokunun.",
+  "Checking the answer…": "Yanıt kontrol ediliyor…",
+  "Connection dropped. Retrying ({0} of {1})…": "Bağlantı kesildi. Yeniden deneniyor ({0}/{1})…",
+  "Fixing formatting (second try)…": "Biçim düzeltiliyor (ikinci deneme)…",
+  "Keep openGym open while it answers. Leaving the app can drop the connection.": "Yanıtlarken openGym’i açık tut. Uygulamadan çıkmak bağlantıyı kesebilir.",
+  "Receiving answer…": "Yanıt alınıyor…",
+  "Waiting on {0} ({1})…": "{0} ({1}) bekleniyor…",
+  "the AI provider": "yapay zekâ sağlayıcısı",
+  "your local model": "yerel modelin",
+  "{0} was busy ({1}). Retrying ({2} of {3})…": "{0} meşguldü ({1}). Yeniden deneniyor ({2}/{3})…",
 }

@@ -6368,4 +6368,13 @@ export default {
   "Filtered": "已篩選",
   "In flight…": "進行中…",
   "Tap a host to filter the list below.": "輕觸主機以篩選下方列表。",
+  "Checking the answer…": "正在檢查回覆…",
+  "Connection dropped. Retrying ({0} of {1})…": "連線已中斷，正在重試 ({0}/{1})…",
+  "Fixing formatting (second try)…": "正在修正格式（第二次嘗試）…",
+  "Keep openGym open while it answers. Leaving the app can drop the connection.": "等待回覆期間請保持 openGym 開啟，離開應用程式可能會中斷連線。",
+  "Receiving answer…": "正在接收回覆…",
+  "Waiting on {0} ({1})…": "正在等待 {0} ({1})…",
+  "the AI provider": "AI 服務商",
+  "your local model": "你的本機模型",
+  "{0} was busy ({1}). Retrying ({2} of {3})…": "{0} 正忙 ({1})，正在重試 ({2}/{3})…",
 }

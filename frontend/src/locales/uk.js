@@ -6372,4 +6372,13 @@ export default {
   "Filtered": "Відфільтровано",
   "In flight…": "Виконується…",
   "Tap a host to filter the list below.": "Натисніть на хост, щоб відфільтрувати список нижче.",
+  "Checking the answer…": "Перевірка відповіді…",
+  "Connection dropped. Retrying ({0} of {1})…": "З’єднання перервалося. Повтор ({0} з {1})…",
+  "Fixing formatting (second try)…": "Виправлення формату (друга спроба)…",
+  "Keep openGym open while it answers. Leaving the app can drop the connection.": "Тримайте openGym відкритим, доки триває відповідь. Вихід із застосунку може розірвати з’єднання.",
+  "Receiving answer…": "Отримання відповіді…",
+  "Waiting on {0} ({1})…": "Очікування {0} ({1})…",
+  "the AI provider": "ШІ-провайдер",
+  "your local model": "ваша локальна модель",
+  "{0} was busy ({1}). Retrying ({2} of {3})…": "{0} зайнятий ({1}). Повтор ({2} з {3})…",
 }

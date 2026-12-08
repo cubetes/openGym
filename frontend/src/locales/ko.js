@@ -6375,4 +6375,13 @@ export default {
   "Filtered": "필터됨",
   "In flight…": "진행 중…",
   "Tap a host to filter the list below.": "아래 목록을 필터링하려면 호스트를 탭하세요.",
+  "Checking the answer…": "응답 확인 중…",
+  "Connection dropped. Retrying ({0} of {1})…": "연결이 끊어졌습니다. 다시 시도 중 ({0}/{1})…",
+  "Fixing formatting (second try)…": "형식 수정 중 (두 번째 시도)…",
+  "Keep openGym open while it answers. Leaving the app can drop the connection.": "답변하는 동안 openGym을 열어 두세요. 앱을 벗어나면 연결이 끊길 수 있습니다.",
+  "Receiving answer…": "응답 수신 중…",
+  "Waiting on {0} ({1})…": "{0} ({1}) 대기 중…",
+  "the AI provider": "AI 제공업체",
+  "your local model": "로컬 모델",
+  "{0} was busy ({1}). Retrying ({2} of {3})…": "{0} 사용량 혼잡 ({1}). 다시 시도 중 ({2}/{3})…",
 }

@@ -6454,4 +6454,13 @@ export default {
   "Filtered": "ফিল্টার করা",
   "In flight…": "চলমান…",
   "Tap a host to filter the list below.": "নিচের তালিকা ফিল্টার করতে একটি হোস্টে ট্যাপ করুন।",
+  "Checking the answer…": "উত্তর যাচাই করা হচ্ছে…",
+  "Connection dropped. Retrying ({0} of {1})…": "সংযোগ বিচ্ছিন্ন হয়েছে। আবার চেষ্টা করা হচ্ছে ({0}/{1})…",
+  "Fixing formatting (second try)…": "ফরম্যাট ঠিক করা হচ্ছে (দ্বিতীয় চেষ্টা)…",
+  "Keep openGym open while it answers. Leaving the app can drop the connection.": "উত্তর আসা পর্যন্ত openGym খোলা রাখুন। অ্যাপ ছাড়লে সংযোগ বিচ্ছিন্ন হতে পারে।",
+  "Receiving answer…": "উত্তর পাওয়া যাচ্ছে…",
+  "Waiting on {0} ({1})…": "{0} ({1})-এর জন্য অপেক্ষা করা হচ্ছে…",
+  "the AI provider": "এআই প্রদানকারী",
+  "your local model": "আপনার লোকাল মডেল",
+  "{0} was busy ({1}). Retrying ({2} of {3})…": "{0} ব্যস্ত ছিল ({1})। আবার চেষ্টা করা হচ্ছে ({2}/{3})…",
 }

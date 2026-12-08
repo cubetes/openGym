@@ -15,13 +15,9 @@ import { useNavigate } from 'react-router-dom'
 import { useStore } from '../store/useStore.js'
 import { savePrefs } from '../lib/device-prefs-sync.js'
 import { useUI } from '../store/useUI.js'
-<<<<<<< HEAD
 import { t, tn, getLang } from '../lib/i18n.js'
 import { exerciseNameFor, tnf } from '../lib/i18n-core.js'
 import { EXIDX } from '../lib/exercises.js'
-=======
-import { t, tn, tnf, getLang } from '../lib/i18n.js'
->>>>>>> f6b298150 (Fix Coach voice script consent, error recovery, and discovery)
 import { DEMO } from '../lib/demo.js'
 import { jobErrorText } from '../lib/coach-api.js'
 import { useOfflineBuild } from '../lib/use-offline-build.js'

@@ -35,6 +35,8 @@ import { loadCoachDevice, saveCoachDevice, coachLimits } from './coach-device.js
 import { planHash } from './coach.js'
 import { todayISO } from './format.js'
 import { t, getLang } from './i18n.js'
+import { devLog } from './dev-log.js'
+import { redactNetError } from './net-log.js'
 
 export const ADAPTERS = { anthropic, openai, gemini, minimax, openrouter, compatible }
 // Ten minutes for a cloud API: a thinking model can take several before its last word, and the
@@ -226,6 +228,7 @@ export function localCancel(id) {
   job = null
   try { jobCtl?.abort() } catch {}
   jobCtl = null
+  devLog('coach', `cancel kind=${cur.kind} id=${cur.id}`)
   if (cur.kind !== 'voice') {
     last = { id: cur.id, kind: cur.kind, outcome: 'cancelled', errorClass: null, at: Date.now() }
   }
@@ -250,9 +253,11 @@ async function start(S, kind, opts) {
   job = curJob
   jobCtl = ctl
   if (kind !== 'voice') lastError = null
+  devLog('coach', `start kind=${kind} id=${curJob.id}`)
   // Not awaited: the screens poll, exactly as they do against a server.
   run(S, kind, opts, d, adapter, curJob, ctl).catch(e => {
     if (ctl.signal.aborted) return
+    devLog('coach', `error kind=${kind} class=internal detail=${redactNetError(e && e.message || e)}`)
     if (kind !== 'voice') lastError = { errorClass: 'internal', detail: String(e && e.message || e) }
   }).finally(() => {
     if (jobCtl === ctl) jobCtl = null
@@ -283,9 +288,16 @@ async function run(S, kind, opts, d, adapter, curJob, ctl) {
   const limits = coachLimits(d)
   const timeoutMs = kind === 'voice' ? Math.min(timeoutFor(d.provider), VOICE_TIMEOUT_MS) : timeoutFor(d.provider)
   const maxTokens = kind === 'voice' ? Math.min(limits.maxOutputTokens, VOICE_MAX_TOKENS) : limits.maxOutputTokens
+  const providerLabel = HTTP_PROVIDERS[d.provider]?.label || d.provider
+  const onProgress = ev => {
+    if (ctl.signal.aborted || job?.id !== curJob.id) return
+    devLog('coach', `stage kind=${kind} ${ev.stage}${ev.attempt > 1 ? ` attempt=${ev.attempt}` : ''} model=${ev.model || model}`)
+    job = { ...job, stage: { ...ev, provider: providerLabel, model: ev.model || model, at: Date.now() } }
+  }
   const ask = () => runPipeline({
     adapter, cfg: cfgOf(d), kind, payload,
     model, timeoutMs,
+    onProgress,
     invokeOpts: { env: envOf(d, key), fetch: guardedFetch, signal: ctl.signal, maxTokens, ...(useWeb ? { web: true } : {}) }
   })
   let attempt = await ask()
@@ -309,6 +321,7 @@ async function run(S, kind, opts, d, adapter, curJob, ctl) {
   const had = d.compat && d.compat.provider === d.provider && d.compat.base === base && d.compat.model === used ? d.compat.steps : null
   if (JSON.stringify(steps || null) !== JSON.stringify(had || null)) await saveCoachDevice({ compat: steps ? { provider: d.provider, base, model: used, steps } : null })
   if (ctl.signal.aborted) {
+    devLog('coach', `aborted kind=${kind} id=${curJob.id}`)
     if (kind === 'voice') await saveCoachDevice({ voice: { id: curJob.id, outcome: 'failed', errorClass: 'aborted', at: Date.now() } })
     return
   }
@@ -318,6 +331,7 @@ async function run(S, kind, opts, d, adapter, curJob, ctl) {
     const detail = attempt.detail || (Array.isArray(attempt.errors) && attempt.errors.length
       ? attempt.errors.slice(0, 3).map(String).join(' · ').slice(0, 300)
       : null)
+    devLog('coach', `failed kind=${kind} class=${attempt.errorClass}${detail ? ` detail=${redactNetError(detail)}` : ''}`)
     if (kind === 'voice') {
       await saveCoachDevice({ voice: { id: curJob.id, outcome: 'failed', errorClass: attempt.errorClass, ...(detail ? { detail } : {}), at: Date.now() } })
       return
@@ -332,17 +346,20 @@ async function run(S, kind, opts, d, adapter, curJob, ctl) {
     return
   }
   if (attempt.nochange) {
+    devLog('coach', `done kind=${kind} outcome=nochange`)
     last = { id: curJob.id, kind, outcome: 'nochange', errorClass: null, at: Date.now(), reading: attempt.reading }
     if (kind === 'review') await markReviewed()
     if (notify) notify({ kind: 'nochange', reading: attempt.reading, scheduled: !!opts.scheduled })
     return
   }
   if (kind === 'voice') {
+    devLog('coach', `voice ready id=${curJob.id} routine=${payload.routine?.id || ''}`)
     await saveCoachDevice({ voice: { id: curJob.id, outcome: 'ready', createdAt: Date.now(), ...attempt.result } })
     return
   }
   // A question whose answer is a plan or a change-set (core/ask-actions.js) waits as that kind.
   const as = attempt.kind || kind
+  devLog('coach', `done kind=${kind} outcome=${as}`)
   const pending = {
     id: curJob.id, kind: as, createdAt: Date.now(), expiresAt: Date.now() + PENDING_DAYS * 86400000,
     planHash: planHash(S), iteration: opts.iteration || 1,

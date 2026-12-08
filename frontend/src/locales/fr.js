@@ -6375,4 +6375,13 @@ export default {
   "Filtered": "Filtré",
   "In flight…": "En cours…",
   "Tap a host to filter the list below.": "Touchez un hôte pour filtrer la liste ci-dessous.",
+  "Checking the answer…": "Vérification de la réponse…",
+  "Connection dropped. Retrying ({0} of {1})…": "Connexion coupée. Nouvel essai ({0} sur {1})…",
+  "Fixing formatting (second try)…": "Correction du format (deuxième essai)…",
+  "Keep openGym open while it answers. Leaving the app can drop the connection.": "Garde openGym ouvert pendant la réponse. Quitter l’app peut couper la connexion.",
+  "Receiving answer…": "Réception de la réponse…",
+  "Waiting on {0} ({1})…": "En attente de {0} ({1})…",
+  "the AI provider": "le fournisseur d’IA",
+  "your local model": "ton modèle local",
+  "{0} was busy ({1}). Retrying ({2} of {3})…": "{0} était occupé ({1}). Nouvel essai ({2} sur {3})…",
 }

@@ -32,7 +32,7 @@ import {
 } from '../lib/coach.js'
 import { AdaptProposal, adaptTitle } from '../components/WorkoutCoachSheet.jsx'
 import { insightsFor, sessionInsights } from '../lib/coach-insights.js'
-import { useCoachStatus, requestReview, requestDebrief, requestPlan, refinePlan, askCoach, resolvePending, cohortStats, setCohortShare, jobErrorText, awaitedJob, settleAwaited, JOB_ERRORS, agreeCadence, recheckCadence, isDeclined } from '../lib/coach-api.js'
+import { useCoachStatus, requestReview, requestDebrief, requestPlan, refinePlan, askCoach, cancelCoachJob, resolvePending, cohortStats, setCohortShare, jobErrorText, awaitedJob, settleAwaited, JOB_ERRORS, agreeCadence, recheckCadence, isDeclined } from '../lib/coach-api.js'
 import { AiConsentSection } from '../components/CoachConsentSheet.jsx'
 import { ActionCards, Sources } from '../components/CoachActions.jsx'
 import { CoachSeesSection } from '../components/CoachSees.jsx'
@@ -103,7 +103,7 @@ export default function CoachChat() {
       if (was) recordTiming(s, ms)
       // A proposal already applied or discarded was settled on another device (#779): its reply is
       // in that device's thread, which syncs here. "Nothing I would change" would be wrong.
-      const settled = last?.outcome === 'applied' || last?.outcome === 'dismissed' || last?.outcome === 'ready'
+      const settled = last?.outcome === 'applied' || last?.outcome === 'dismissed' || last?.outcome === 'ready' || last?.outcome === 'cancelled'
       if (!pending && !settled) {
         const cls = lastError?.errorClass || (last?.outcome === 'failed' ? (last.errorClass || 'internal') : null)
         appendChat(s, cls
@@ -262,7 +262,8 @@ export default function CoachChat() {
 
       {(coach.chat || []).map(m => <Message key={m.id} m={m} S={S} profile={coach.profile} openSheet={openSheet} />)}
 
-      {job && <Typing S={S} kind={job.kind} coachLocal={coachLocal} config={config} />}
+      {job && <Typing S={S} kind={job.kind} job={job} coachLocal={coachLocal} config={config}
+        onCancel={MOBILE && coachMode === 'byok' ? () => cancelCoachJob(job.id).then(refresh) : null} />}
 
       {live && !job && live.kind === 'adapt' && <div className="msg coach" style={{ maxWidth: '100%', width: '100%' }}>
         <AdaptProposal p={live} onDone={refresh} />
@@ -333,11 +334,43 @@ function Message({ m, S, profile, openSheet }) {
   return null
 }
 
-function Typing({ S, kind, coachLocal, config }) {
+const fmtElapsed = sec => {
+  const s = Math.max(0, Math.floor(sec))
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+}
+
+function stageLabel(job, config, local, fallback) {
+  const st = job?.stage
+  const provider = st?.provider || config?.coach?.providerLabel || (local ? t('your local model') : t('the AI provider'))
+  const model = st?.model
+  if (st?.stage === 'retrying' && st.status) {
+    return t('{0} was busy ({1}). Retrying ({2} of {3})…', provider, st.status, st.attempt, st.maxAttempts)
+  }
+  if (st?.stage === 'retrying' && st.reason === 'dropped') {
+    return t('Connection dropped. Retrying ({0} of {1})…', st.attempt, st.maxAttempts)
+  }
+  if (st?.stage === 'receiving') return t('Receiving answer…')
+  if (st?.stage === 'checking') return t('Checking the answer…')
+  if (st?.stage === 'repairing') return t('Fixing formatting (second try)…')
+  if (st?.stage === 'sending' && st.provider && model) return t('Waiting on {0} ({1})…', st.provider, model)
+  return fallback
+}
+
+function Typing({ S, kind, job, coachLocal, config, onCancel }) {
+  const [sec, setSec] = useState(() => (job?.startedAt ? Math.max(0, Math.floor((Date.now() - job.startedAt) / 1000)) : 0))
+  useEffect(() => {
+    if (!job?.startedAt) return
+    const tick = () => setSec(Math.max(0, Math.floor((Date.now() - job.startedAt) / 1000)))
+    tick()
+    const id = setInterval(tick, 1000)
+    return () => clearInterval(id)
+  }, [job?.startedAt])
+
   const ms = estimateMs(S)
   // "Local" on either side: the phone's own OpenAI-compatible endpoint, or the server's —
   // /api/config names the provider, and a model on the owner's box is nothing like a cloud API.
   const local = (coachLocal?.mode === 'byok' && coachLocal?.provider === 'compatible') || config?.coach?.provider === 'compatible'
+  const byok = MOBILE && coachLocal?.mode === 'byok'
   let eta
   if (ms) {
     const min = Math.round(ms / 60000)
@@ -348,12 +381,14 @@ function Typing({ S, kind, coachLocal, config }) {
     eta = local ? '' : t('This usually takes a minute or two.')
   }
   const doing = kind === 'create' ? t('Building your plan…') : kind === 'debrief' ? t('Looking at that session…') : kind === 'ask' ? t('Thinking about your question…') : kind === 'adapt' ? t('Looking at your workout…') : t('Reading your training…')
+  const line = stageLabel(job, config, local, doing)
   return <div className="msg coach">
     <div className="bub typing"><i /><i /><i /></div>
     <div className="typing-eta">
-      {doing} {eta}
+      <span>{line}{job?.startedAt ? ` · ${fmtElapsed(sec)}` : ''}</span> {eta}
       {local ? ' ' + t('A local model can take longer.') : ''}
-      {' ' + t('Feel free to leave, it keeps going.')}
+      {' ' + (byok ? t('Keep openGym open while it answers. Leaving the app can drop the connection.') : t('Feel free to leave, it keeps going.'))}
+      {onCancel && <div style={{ marginTop: 6 }}><Button size="sm" variant="tinted" onClick={onCancel}>{t('Cancel')}</Button></div>}
     </div>
   </div>
 }

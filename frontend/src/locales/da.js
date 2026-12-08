@@ -6315,4 +6315,13 @@ export default {
   "Filtered": "Filtreret",
   "In flight…": "I gang…",
   "Tap a host to filter the list below.": "Tryk på en vært for at filtrere listen nedenfor.",
+  "Checking the answer…": "Kontrollerer svaret…",
+  "Connection dropped. Retrying ({0} of {1})…": "Forbindelsen røg. Prøver igen ({0} af {1})…",
+  "Fixing formatting (second try)…": "Retter formatering (andet forsøg)…",
+  "Keep openGym open while it answers. Leaving the app can drop the connection.": "Hold openGym åben, mens der svares. At forlade appen kan afbryde forbindelsen.",
+  "Receiving answer…": "Modtager svar…",
+  "Waiting on {0} ({1})…": "Venter på {0} ({1})…",
+  "the AI provider": "AI-udbyderen",
+  "your local model": "din lokale model",
+  "{0} was busy ({1}). Retrying ({2} of {3})…": "{0} var optaget ({1}). Prøver igen ({2} af {3})…",
 }

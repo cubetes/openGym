@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { parseHTML } from 'linkedom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import CoachChat from './CoachChat.jsx'
-import { resolvePending } from '../lib/coach-api.js'
+import { resolvePending, cancelCoachJob } from '../lib/coach-api.js'
 import { CONSENT_VERSION } from '../lib/coach.js'   // the consent a fixture grants is the current one, whatever its number
 import { effectiveRoutine } from '../lib/history.js'
 import { todayISO } from '../lib/format.js'
@@ -41,6 +41,7 @@ vi.mock('../lib/coach-api.js', () => ({
   refinePlan: vi.fn(() => Promise.resolve({})),
   requestReview: vi.fn(() => Promise.resolve({})),
   requestDebrief: vi.fn(() => Promise.resolve({})),
+  cancelCoachJob: vi.fn(() => Promise.resolve({ ok: true })),
   cohortStats: vi.fn(() => Promise.resolve({ ok: false, enabled: true, sharing: false })),
   setCohortShare: vi.fn(() => Promise.resolve({ ok: true, sharing: true })),
   JOB_ERRORS: { internal: 'x' },
@@ -274,5 +275,14 @@ describe('the Coach chat', () => {
     expect(byText(/^Compare$/)).toBeFalsy()
     await mount(null, null, { community: true })
     expect(byText(/^Compare$/)).toBeTruthy()
+  })
+
+  it('shows live stage updates while a job runs', async () => {
+    await mount(null, {
+      id: 'j2', kind: 'review', state: 'running', startedAt: Date.now() - 12000,
+      stage: { stage: 'retrying', provider: 'Google Gemini', status: 503, attempt: 2, maxAttempts: 3 }
+    })
+    expect(container.textContent).toContain('Google Gemini was busy (503). Retrying (2 of 3)…')
+    expect(container.textContent).toContain('0:1')
   })
 })
