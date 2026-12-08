@@ -6367,4 +6367,9 @@ export default {
   "Writing {0} of {1} ({2}) · {3}s": "Написання {0} з {1} ({2}) · {3} с",
   "Active model": "Активна модель",
   "Change model": "Змінити модель",
+  "All hosts": "Усі хости",
+  "Failed": "Помилка",
+  "Filtered": "Відфільтровано",
+  "In flight…": "Виконується…",
+  "Tap a host to filter the list below.": "Натисніть на хост, щоб відфільтрувати список нижче.",
 }

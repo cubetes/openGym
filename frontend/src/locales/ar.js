@@ -6425,4 +6425,9 @@ export default {
   "Writing {0} of {1} ({2}) · {3}s": "جارٍ كتابة {0} من {1} ({2}) · {3} ث",
   "Active model": "النموذج النشط",
   "Change model": "تغيير النموذج",
+  "All hosts": "جميع المضيفين",
+  "Failed": "فشل",
+  "Filtered": "مُصفّى",
+  "In flight…": "قيد التنفيذ…",
+  "Tap a host to filter the list below.": "اضغط على مضيف لتصفية القائمة أدناه.",
 }

@@ -6370,4 +6370,9 @@ export default {
   "Writing {0} of {1} ({2}) · {3}s": "正在生成 {0}/{1} ({2}) · {3}秒",
   "Active model": "当前模型",
   "Change model": "更换模型",
+  "All hosts": "全部主机",
+  "Failed": "失败",
+  "Filtered": "已筛选",
+  "In flight…": "进行中…",
+  "Tap a host to filter the list below.": "轻触主机以筛选下方列表。",
 }

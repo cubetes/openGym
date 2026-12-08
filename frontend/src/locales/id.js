@@ -6335,4 +6335,9 @@ export default {
   "Writing {0} of {1} ({2}) · {3}s": "Menulis {0} dari {1} ({2}) · {3}d",
   "Active model": "Model aktif",
   "Change model": "Ganti model",
+  "All hosts": "Semua host",
+  "Failed": "Gagal",
+  "Filtered": "Difilter",
+  "In flight…": "Berlangsung…",
+  "Tap a host to filter the list below.": "Ketuk host untuk memfilter daftar di bawah.",
 };

@@ -6336,4 +6336,9 @@ export default {
   "Writing {0} of {1} ({2}) · {3}s": "Píše se {0} z {1} ({2}) · {3} s",
   "Active model": "Aktivní model",
   "Change model": "Změnit model",
+  "All hosts": "Všichni hostitelé",
+  "Failed": "Selhalo",
+  "Filtered": "Filtrováno",
+  "In flight…": "Probíhá…",
+  "Tap a host to filter the list below.": "Klepnutím na hostitele filtrujete seznam níže.",
 }

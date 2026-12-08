@@ -4671,6 +4671,11 @@ export const PT_BR_OVERRIDES = {
   "Writing {0} of {1} ({2}) · {3}s": "Escrevendo {0} de {1} ({2}) · {3} s",
   "Active model": "Modelo ativo",
   "Change model": "Trocar modelo",
+  "All hosts": "Todos os servidores",
+  "Failed": "Falhou",
+  "Filtered": "Filtrado",
+  "In flight…": "Em andamento…",
+  "Tap a host to filter the list below.": "Toque em um servidor para filtrar a lista abaixo.",
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

@@ -6336,4 +6336,9 @@ export default {
   "Writing {0} of {1} ({2}) · {3}s": "در حال نوشتن {0} از {1} ({2}) · {3} ث",
   "Active model": "مدل فعال",
   "Change model": "تغییر مدل",
+  "All hosts": "همه میزبان‌ها",
+  "Failed": "ناموفق",
+  "Filtered": "فیلترشده",
+  "In flight…": "در حال انجام…",
+  "Tap a host to filter the list below.": "برای فیلتر کردن فهرست زیر، روی یک میزبان بزنید.",
 }

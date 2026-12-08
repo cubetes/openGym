@@ -6390,4 +6390,9 @@ export default {
   "Writing {0} of {1} ({2}) · {3}s": "Schreibe {0} von {1} ({2}) · {3} s",
   "Active model": "Aktives Modell",
   "Change model": "Modell wechseln",
+  "All hosts": "Alle Hosts",
+  "Failed": "Fehlgeschlagen",
+  "Filtered": "Gefiltert",
+  "In flight…": "Läuft…",
+  "Tap a host to filter the list below.": "Tippe auf einen Host, um die Liste unten zu filtern.",
 }

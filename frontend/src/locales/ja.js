@@ -6302,4 +6302,9 @@ export default {
   "Writing {0} of {1} ({2}) · {3}s": "作成中 {0}/{1} ({2}) · {3}秒",
   "Active model": "使用中のモデル",
   "Change model": "モデルを変更",
+  "All hosts": "すべてのホスト",
+  "Failed": "失敗",
+  "Filtered": "絞り込み中",
+  "In flight…": "通信中…",
+  "Tap a host to filter the list below.": "ホストをタップして下のリストを絞り込みます。",
 }

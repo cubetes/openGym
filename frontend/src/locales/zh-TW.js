@@ -6363,4 +6363,9 @@ export default {
   "Writing {0} of {1} ({2}) · {3}s": "正在產生 {0}/{1} ({2}) · {3}秒",
   "Active model": "目前模型",
   "Change model": "更換模型",
+  "All hosts": "所有主機",
+  "Failed": "失敗",
+  "Filtered": "已篩選",
+  "In flight…": "進行中…",
+  "Tap a host to filter the list below.": "輕觸主機以篩選下方列表。",
 }

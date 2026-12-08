@@ -6370,4 +6370,9 @@ export default {
   "Writing {0} of {1} ({2}) · {3}s": "Yazılıyor {0}/{1} ({2}) · {3} sn",
   "Active model": "Etkin model",
   "Change model": "Modeli değiştir",
+  "All hosts": "Tüm sunucular",
+  "Failed": "Başarısız",
+  "Filtered": "Filtrelendi",
+  "In flight…": "Devam ediyor…",
+  "Tap a host to filter the list below.": "Aşağıdaki listeyi filtrelemek için bir sunucuya dokunun.",
 }

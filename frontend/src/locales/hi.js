@@ -6370,4 +6370,9 @@ export default {
   "Writing {0} of {1} ({2}) · {3}s": "{1} में से {0} लिखा जा रहा है ({2}) · {3}से",
   "Active model": "सक्रिय मॉडल",
   "Change model": "मॉडल बदलें",
+  "All hosts": "सभी होस्ट",
+  "Failed": "विफल",
+  "Filtered": "फ़िल्टर किया गया",
+  "In flight…": "जारी है…",
+  "Tap a host to filter the list below.": "नीचे दी गई सूची फ़िल्टर करने के लिए होस्ट पर टैप करें।",
 }

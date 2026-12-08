@@ -6373,4 +6373,9 @@ export default {
   "Writing {0} of {1} ({2}) · {3}s": "Írás: {0} / {1} ({2}) · {3} mp",
   "Active model": "Aktív modell",
   "Change model": "Modell váltása",
+  "All hosts": "Összes kiszolgáló",
+  "Failed": "Sikertelen",
+  "Filtered": "Szűrve",
+  "In flight…": "Folyamatban…",
+  "Tap a host to filter the list below.": "Koppints egy kiszolgálóra az alábbi lista szűréséhez.",
 }

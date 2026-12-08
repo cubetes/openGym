@@ -6336,4 +6336,9 @@ export default {
   "Writing {0} of {1} ({2}) · {3}s": "Đang viết {0}/{1} ({2}) · {3}s",
   "Active model": "Mô hình đang dùng",
   "Change model": "Đổi mô hình",
+  "All hosts": "Tất cả máy chủ",
+  "Failed": "Thất bại",
+  "Filtered": "Đã lọc",
+  "In flight…": "Đang thực hiện…",
+  "Tap a host to filter the list below.": "Chạm vào máy chủ để lọc danh sách bên dưới.",
 };

@@ -6381,4 +6381,9 @@ export default {
   "Writing {0} of {1} ({2}) · {3}s": "กำลังเขียน {0} จาก {1} ({2}) · {3}วิ",
   "Active model": "โมเดลที่ใช้งานอยู่",
   "Change model": "เปลี่ยนโมเดล",
+  "All hosts": "โฮสต์ทั้งหมด",
+  "Failed": "ล้มเหลว",
+  "Filtered": "กรองแล้ว",
+  "In flight…": "กำลังส่ง…",
+  "Tap a host to filter the list below.": "แตะโฮสต์เพื่อกรองรายการด้านล่าง",
 }

@@ -6370,4 +6370,9 @@ export default {
   "Writing {0} of {1} ({2}) · {3}s": "Rédaction {0} sur {1} ({2}) · {3} s",
   "Active model": "Modèle actif",
   "Change model": "Changer de modèle",
+  "All hosts": "Tous les hôtes",
+  "Failed": "Échec",
+  "Filtered": "Filtré",
+  "In flight…": "En cours…",
+  "Tap a host to filter the list below.": "Touchez un hôte pour filtrer la liste ci-dessous.",
 }

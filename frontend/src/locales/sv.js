@@ -6417,4 +6417,9 @@ export default {
   "Writing {0} of {1} ({2}) · {3}s": "Skriver {0} av {1} ({2}) · {3} s",
   "Active model": "Aktiv modell",
   "Change model": "Byt modell",
+  "All hosts": "Alla värdar",
+  "Failed": "Misslyckades",
+  "Filtered": "Filtrerad",
+  "In flight…": "Pågår…",
+  "Tap a host to filter the list below.": "Tryck på en värd för att filtrera listan nedan.",
 }

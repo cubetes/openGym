@@ -6374,4 +6374,9 @@ export default {
   "Writing {0} of {1} ({2}) · {3}s": "Пишет {0} из {1} ({2}) · {3} с",
   "Active model": "Активная модель",
   "Change model": "Сменить модель",
+  "All hosts": "Все хосты",
+  "Failed": "Ошибка",
+  "Filtered": "Фильтр",
+  "In flight…": "Выполняется…",
+  "Tap a host to filter the list below.": "Нажмите на хост, чтобы отфильтровать список ниже.",
 }

@@ -6310,4 +6310,9 @@ export default {
   "Writing {0} of {1} ({2}) · {3}s": "Skriver {0} af {1} ({2}) · {3}s",
   "Active model": "Aktiv model",
   "Change model": "Skift model",
+  "All hosts": "Alle værter",
+  "Failed": "Mislykkedes",
+  "Filtered": "Filtreret",
+  "In flight…": "I gang…",
+  "Tap a host to filter the list below.": "Tryk på en vært for at filtrere listen nedenfor.",
 }

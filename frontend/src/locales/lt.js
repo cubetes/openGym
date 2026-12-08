@@ -6366,4 +6366,9 @@ export default {
   "Writing {0} of {1} ({2}) · {3}s": "Rašoma {0} iš {1} ({2}) · {3} s",
   "Active model": "Aktyvus modelis",
   "Change model": "Keisti modelį",
+  "All hosts": "Visi serveriai",
+  "Failed": "Nepavyko",
+  "Filtered": "Filtruojama",
+  "In flight…": "Vyksta…",
+  "Tap a host to filter the list below.": "Bakstelėkite serverį, kad išfiltruotumėte sąrašą žemiau.",
 }
