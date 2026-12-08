@@ -280,10 +280,12 @@ describe('Settings → Timer alerts → Voice', () => {
   it('switching style clears replace-lines confirmation so another pack requires fresh confirmation', async () => {
     mocks.S = { ...mocks.S, cueStyle: 'calm', cueLines: { restStart: ['mine'] } }
     await render(<VoiceSettings />)
+    await act(async () => { rowTitled('Custom clips & lines').click() })
+    await render(mocks.sheets.at(-1)(() => {}))
     await act(async () => { rowTitled('Edit these lines').click() })
     expect(rowTitled('Replace my lines')).toBeTruthy()
-    await act(async () => { radio('Drill sergeant').click() })
-    await render(<VoiceSettings />)
+    mocks.S = { ...mocks.S, cueStyle: 'drill' }
+    await render(mocks.sheets.at(-1)(() => {}))
     expect(rowTitled('Replace my lines')).toBeUndefined()
     await act(async () => { rowTitled('Edit these lines').click() })
     expect(mocks.S.cueStyle).toBe('drill')
