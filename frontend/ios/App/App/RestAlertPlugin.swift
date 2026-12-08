@@ -107,8 +107,11 @@ public class RestAlertPlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesizerDe
         var patient = false
         /// The Apple voice is saying it now; the line stays first until that ends.
         var speaking = false
-        init(text: String, voice: String, speed: Double, id: Int, apple: (lang: String, rate: Float, pitch: Float, volume: Float, fallback: String, onSilent: Bool)) {
-            self.text = text; self.voice = voice; self.speed = speed; self.id = id; self.apple = apple
+        var frontAt: Date?
+        let fromTimer: Bool
+        var cached = false
+        init(text: String, voice: String, speed: Double, id: Int, apple: (lang: String, rate: Float, pitch: Float, volume: Float, fallback: String, onSilent: Bool), fromTimer: Bool = false) {
+            self.text = text; self.voice = voice; self.speed = speed; self.id = id; self.apple = apple; self.fromTimer = fromTimer
         }
     }
     /// Natural lines in the order asked: the first one plays once its sound is there, the rest wait behind it.
@@ -237,13 +240,14 @@ public class RestAlertPlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesizerDe
                         prepRate = max(0.5, min(2, self.number(obj["rate"]) ?? 1))
                     }
                 }
-                if !prepTexts.isEmpty, !prepVoice.isEmpty {
-                    Task { await NaturalVoiceEngine.shared.prepare(prepTexts, voice: prepVoice, speed: prepRate) }
+                let uncached = prepTexts.filter { NaturalVoiceEngine.cachedFile(text: $0, voice: prepVoice, speed: prepRate) == nil }
+                if !uncached.isEmpty, !prepVoice.isEmpty {
+                    Task { await NaturalVoiceEngine.shared.prepare(uncached, voice: prepVoice, speed: prepRate) }
                 }
             }
             // Resolved first: the bake must not hold up the page's next schedule or cancel.
             call.resolve()
-            if let line = line { self.bakeLine(line, tone: withTone, id: mine) }
+            if let line = line, !self.lockedAudioWanted { self.bakeLine(line, tone: withTone, id: mine) }
         }
     }
 
@@ -595,7 +599,7 @@ public class RestAlertPlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesizerDe
 
     @available(iOS 16.0, *)
     /// `patient` (a Settings sample): wait for the model to load instead of the cue's 2 s cover; a failure still falls back at once.
-    private func speakNatural(_ text: String, raw: String, apple: (lang: String, rate: Float, pitch: Float, volume: Float, fallback: String, onSilent: Bool), flush: Bool, patient: Bool = false) {
+    private func speakNatural(_ text: String, raw: String, apple: (lang: String, rate: Float, pitch: Float, volume: Float, fallback: String, onSilent: Bool), flush: Bool, patient: Bool = false, fromTimer: Bool = false) {
         let speed = Double(max(0.5, min(2, apple.rate)))
         let id = beginSound(.speech, onSilent: apple.onSilent)
         if flush {
@@ -615,9 +619,17 @@ public class RestAlertPlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesizerDe
             naturalQueue.removeAll { $0.done }
             if !waitingSent { waitingSent = true; notifyListeners("voiceLoading", data: ["on": true, "waiting": true]) }
         }
-        let line = NaturalLine(text: text, voice: raw, speed: speed, id: id, apple: apple)
+        let line = NaturalLine(text: text, voice: raw, speed: speed, id: id, apple: apple, fromTimer: fromTimer)
         line.patient = patient
         naturalQueue.append(line)
+        if let cachedURL = NaturalVoiceEngine.cachedFile(text: text, voice: raw, speed: speed) {
+            line.cached = true
+            line.segments.append((url: cachedURL, pauseMs: 0))
+            line.streamDone = true
+            Task { await NaturalVoiceEngine.shared.touchIdle() }
+            self.playNext()
+            return
+        }
         Task {
             do {
                 try await NaturalVoiceEngine.shared.renderStreaming(text: text, voice: raw, speed: speed) { url, pauseMs, isFinal in
@@ -632,7 +644,7 @@ public class RestAlertPlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesizerDe
                     guard !line.done, !line.fallBack else { return }
                     line.streamDone = true
                     if !line.hasAudio && NaturalVoiceMath.shouldFallBack(waited: 0, hasAudio: false, failed: true) {
-                        self.fallBack(line)
+                        self.fallBack(line, reason: "empty")
                     } else {
                         self.playNext()
                     }
@@ -641,7 +653,7 @@ public class RestAlertPlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesizerDe
                 await MainActor.run {
                     guard !line.done, !line.fallBack else { return }
                     if !line.hasAudio && NaturalVoiceMath.shouldFallBack(waited: 0, hasAudio: false, failed: true) {
-                        self.fallBack(line)
+                        self.fallBack(line, reason: "err:\(error.localizedDescription)")
                     } else {
                         line.streamDone = true
                         if line.segIdx >= line.segments.count && !line.speaking { self.finish(line) }
@@ -649,17 +661,24 @@ public class RestAlertPlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesizerDe
                 }
             }
         }
-        checkCover(line, asked: Date(), patient: patient, after: patient ? NaturalVoiceMath.patientFallBackSec : NaturalVoiceMath.fallBackSec)
+        startCoverIfFront(line)
+    }
+
+    private func startCoverIfFront(_ line: NaturalLine) {
+        guard !line.done, !line.fallBack, !line.hasAudio, line.frontAt == nil, naturalQueue.first === line else { return }
+        let now = Date()
+        line.frontAt = now
+        checkCover(line, asked: now, patient: line.patient, after: line.patient ? NaturalVoiceMath.patientFallBackSec : NaturalVoiceMath.fallBackSec)
     }
 
     /// Covers a line with the Apple voice only when no model load is running; a load holds it (up to the cap), then its window starts fresh.
     private func checkCover(_ line: NaturalLine, asked: Date, patient: Bool, after: Double) {
         DispatchQueue.main.asyncAfter(deadline: .now() + after) {
-            guard !line.done, !line.fallBack else { return }
+            guard !line.done, !line.fallBack, self.naturalQueue.first === line else { return }
             let ended = self.loadEndedAt.flatMap { $0 > asked ? Date().timeIntervalSince($0) : nil }
             switch NaturalVoiceMath.coverStep(loading: self.modelLoading, sinceAsked: Date().timeIntervalSince(asked), sinceLoadEnded: ended, hasAudio: line.hasAudio, patient: patient) {
             case .none: break
-            case .cover: self.fallBack(line)
+            case .cover: self.fallBack(line, reason: "timeout")
             case .wait(let s): self.checkCover(line, asked: asked, patient: patient, after: s)
             }
         }
@@ -667,9 +686,11 @@ public class RestAlertPlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesizerDe
 
     /// A Natural line missed its sound. Only the first line in the queue is said by the Apple voice;
     /// one behind it is marked and said when it gets there, so nothing overlaps or jumps the order.
-    private func fallBack(_ line: NaturalLine) {
+    private func fallBack(_ line: NaturalLine, reason: String = "other") {
         guard !line.done else { return }
-        DevLog.log("natural", "fallback \"\(line.text.prefix(40))\"")
+        let ageMs = Int(Date().timeIntervalSince(line.asked) * 1000)
+        let frontMs = line.frontAt.map { Int(Date().timeIntervalSince($0) * 1000) } ?? -1
+        DevLog.log("natural", "fallback reason=\(reason) age=\(ageMs)ms front=\(frontMs)ms \"\(line.text.prefix(40))\"")
         line.fallBack = true
         playNext()
     }
@@ -687,12 +708,12 @@ public class RestAlertPlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesizerDe
             return
         }
         guard line.player == nil, line.segIdx < line.segments.count else {
-            if line.streamDone && line.segIdx >= line.segments.count { finish(line) }
+            if line.streamDone && line.segIdx >= line.segments.count { finish(line) } else { startCoverIfFront(line) }
             return
         }
         let seg = line.segments[line.segIdx]
         guard let p = try? AVAudioPlayer(contentsOf: seg.url) else {
-            if !line.hasAudio || line.segIdx == 0 { return fallBack(line) }
+            if !line.hasAudio || line.segIdx == 0 { return fallBack(line, reason: "open") }
             return finishSegment(line, player: nil)
         }
         line.speaking = true
@@ -701,13 +722,14 @@ public class RestAlertPlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesizerDe
         line.player = p
         guard p.play() else {
             line.speaking = false
-            if line.segIdx == 0 { return fallBack(line) }
+            if line.segIdx == 0 { return fallBack(line, reason: "play") }
             return finishSegment(line, player: nil)
         }
         // The screen's orb follows this curve; an unreadable file sends an empty one and the page estimates.
         let levels = NaturalVoiceMath.loudness(NaturalVoiceMath.pcm16Samples(wav: (try? Data(contentsOf: seg.url)) ?? Data()), rate: 24000)
         let extraMs = (line.streamDone && line.segIdx == line.segments.count - 1) ? 0 : 1200
-        notifyListeners("voiceLine", data: ["text": line.text, "levels": levels, "ms": Int(p.duration * 1000) + extraMs])
+        DevLog.log("natural", "play cached=\(line.cached) seg=\(line.segIdx) wait=\(Int(Date().timeIntervalSince(line.asked) * 1000))ms dur=\(Int(p.duration * 1000))ms lv=\(levels.count) \"\(line.text.prefix(36))\"")
+        notifyListeners("voiceLine", data: ["text": line.text, "levels": levels, "ms": Int(p.duration * 1000) + extraMs, "workout": line.fromTimer])
         // The player's delegate can stay silent: let go at the sound's end plus a little.
         DispatchQueue.main.asyncAfter(deadline: .now() + p.duration + 0.5) { self.finishSegment(line, player: p) }
     }
@@ -780,7 +802,7 @@ public class RestAlertPlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesizerDe
 
     public func audioPlayerDecodeErrorDidOccur(_ player: AVAudioPlayer, error: Error?) {
         DispatchQueue.main.async {
-            if let line = self.naturalQueue.first(where: { $0.player === player }) { self.fallBack(line) }
+            if let line = self.naturalQueue.first(where: { $0.player === player }) { self.fallBack(line, reason: "decode") }
         }
     }
 
@@ -1086,7 +1108,7 @@ public class RestAlertPlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesizerDe
         let voiceId = obj["voice"] as? String ?? ""
         let fallback = obj["fallback"] as? String ?? ""
         if voiceId.hasPrefix("natural:"), #available(iOS 16, *) {
-            speakNatural(text, raw: String(voiceId.dropFirst("natural:".count)), apple: (lang, rate, pitch, volume, fallback, true), flush: flush, patient: false)
+            speakNatural(text, raw: String(voiceId.dropFirst("natural:".count)), apple: (lang, rate, pitch, volume, fallback, true), flush: flush, patient: false, fromTimer: true)
         } else {
             speakApple(text, lang: lang, rate: rate, pitch: pitch, volume: volume, voiceId: voiceId.hasPrefix("natural:") ? fallback : voiceId, onSilent: true, flush: flush)
         }
@@ -1234,7 +1256,7 @@ extension CueSessionShape {
 enum DevLog {
 #if DEBUG
     static let enabled = true
-    private static let maxLines = 500
+    private static let maxLines = 1500
     private static let q = DispatchQueue(label: "ch.opengym.devlog")
     private static let fmt: DateFormatter = {
         let f = DateFormatter()
