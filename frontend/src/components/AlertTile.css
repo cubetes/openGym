@@ -46,3 +46,23 @@ button.at-op:active { background: var(--press-fill, rgba(128,128,128,.2)); backg
   .at:has(.at-sw:active) { transform: none }
   .at-sw:active { opacity: .6 }
 }
+
+/* Proposal #4 (Kinetic Hybrid): Rest timer card controls + Docked Voice Quick-Bar */
+.rest-intent { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; padding: 10px 12px; border-bottom: .5px solid var(--sep) }
+.ri-pill { min-height: 36px; padding: 6px 4px; border: 0; border-radius: 10px; background: var(--surface-2, rgba(120,120,128,.16)); color: var(--label-2); font: inherit; font-size: var(--fs-caption, 12px); font-weight: 600; cursor: pointer; text-align: center; transition: background var(--fast) var(--ease), color var(--fast) var(--ease) }
+.ri-pill.on { background: var(--acc-soft, color-mix(in srgb, var(--acc) 18%, var(--surface))); color: var(--acc-ink, var(--acc)); box-shadow: inset 0 0 0 1px var(--acc-line, color-mix(in srgb, var(--acc) 45%, transparent)) }
+.rest-dial-row { align-items: center }
+.rest-dial-v { font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -.02em; color: var(--label); line-height: 1 }
+.rest-chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 14px 12px; border-bottom: .5px solid var(--sep) }
+.rc-chip { min-height: 34px; padding: 0 12px; border: 0; border-radius: 999px; background: var(--surface-2, rgba(120,120,128,.16)); color: var(--label); font: inherit; font-size: var(--fs-footnote); font-weight: 600; font-variant-numeric: tabular-nums; cursor: pointer; transition: background var(--fast) var(--ease), color var(--fast) var(--ease) }
+.rc-chip.on { background: var(--acc); color: var(--acc-on, #04130a) }
+.vdock { margin: 2px 0 12px; border-radius: 20px; background: var(--surface); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--teal) 45%, var(--sep)); overflow: hidden }
+.vdock-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px 10px }
+.vdock-meta { display: flex; flex-direction: column; min-width: 0; gap: 2px }
+.vdock-k { font-size: var(--fs-caption, 12px); color: var(--label-2); font-weight: 600 }
+.vdock-v { font-size: var(--fs-subhead); font-weight: 600; color: var(--label); overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.vdock-seg { margin: 0 14px 12px }
+.vdock-go { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 44px; padding: 0 14px; border: 0; border-top: .5px solid var(--sep); background: none; font: inherit; font-size: var(--fs-subhead); font-weight: 600; color: var(--teal); cursor: pointer }
+.vdock-go-v { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-footnote); font-weight: 500; color: var(--label-2) }
+.vdock-go-v .icn { width: 7px; height: 12px }
+[data-find].sp-flash { animation: spflash 1.8s ease }

@@ -457,7 +457,7 @@ final class WatchLink: NSObject, WCSessionDelegate {
         }
         // The rest alarm follows a +15, −15 or Skip at the wrist while the page sleeps (RestAlertPlugin).
         if added { NotificationCenter.default.post(name: WatchLink.eventStored, object: nil, userInfo: ["event": event]) }
-        if added { LockedCueSpike.onWatchEvent(event) }
+        if added && !RestAlertPlugin.lockedAudioActive { LockedCueSpike.onWatchEvent(event) }
         return stored ? id : nil
     }
 

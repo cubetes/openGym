@@ -70,6 +70,8 @@ export const TRAINER = {
   workSets: 'Work sets now.',
   call: '{0}. 10 seconds.', // 10 s before a set, the next set's numbers first
   callEx: '{0}, {1}. 10 seconds.', // inside a superset, name the exercise after the numbers
+  call30: '30 seconds. {0}.',
+  callEx30: '30 seconds. {0}, {1}.',
   go: 'When you’re ready.',
   nextOne: 'Next one: {0}.',
   jobUp: '{0} moves up to {1} today.',
@@ -206,6 +208,9 @@ export const shortSetsOn = S => S?.cueShortSets !== false
 
 /** Whether trainer mode names what is at stake before a last set and invites an extra rep (on unless switched off). */
 export const stakesOn = S => S?.cueStakes !== false
+
+/** Whether spoken cues keep playing while the phone is locked (on by default). */
+export const lockedVoiceOn = S => S?.spokenLocked !== false
 
 const cleanLine = l => String(l ?? '').replace(/\s+/g, ' ').trim().slice(0, LINE_MAX)
 

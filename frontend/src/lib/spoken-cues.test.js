@@ -1,12 +1,13 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
-const h = vi.hoisted(() => ({ voice: '', S: null }))
-vi.mock('./speech.js', () => ({ speak: vi.fn(() => Promise.resolve(true)), hush: vi.fn(), speechRateNum: S => (S?.speechRate === 'fast' ? 1.25 : S?.speechRate === 'slow' ? 0.5 : 1), voiceOpts: S => ({ rate: S?.speechRate === 'fast' ? 1.25 : S?.speechRate === 'slow' ? 0.5 : 1, pitch: 1, voice: h.voice }), speechLang: () => 'en-GB' }))
+const h = vi.hoisted(() => ({ voice: '', S: null, mobile: false }))
+vi.mock('./mobile.js', () => ({ get MOBILE() { return h.mobile } }))
+vi.mock('./speech.js', () => ({ speak: vi.fn(() => Promise.resolve(true)), hush: vi.fn(), speechRateNum: S => (S?.speechRate === 'fast' ? 1.25 : S?.speechRate === 'slow' ? 0.5 : 1), voiceOpts: S => ({ rate: S?.speechRate === 'fast' ? 1.25 : S?.speechRate === 'slow' ? 0.5 : 1, pitch: 1, volume: 1, voice: h.voice }), speechLang: () => 'en-GB' }))
 vi.mock('./rest-alert.js', () => ({ prepareNative: vi.fn(() => Promise.resolve(true)) }))
 const { speak, hush } = await import('./speech.js')
 const { useCaption } = await import('./voice-caption.js')
 const { prepareNative } = await import('./rest-alert.js')
-const { nextSetAfter, setCueText, restStartText, briefingText, cues, bindCueState, cuesOn, sampleCue, restOverCue, _setSaidStore } = await import('./spoken-cues.js')
+const { nextSetAfter, setCueText, restStartText, briefingText, cues, bindCueState, cuesOn, sampleCue, restOverCue, restWarnCue, _setSaidStore } = await import('./spoken-cues.js')
 
 const BENCH = '0025', SQUAT = '0043'
 const set = (w, r, done = false, extra = {}) => ({ w, r, done, ...extra })
@@ -15,7 +16,7 @@ const S = (entries, extra = {}) => ({ unit: 'kg', spokenCues: true, active: { cu
 
 // A fixed clock (Wednesday 10:00) so the start greeting never depends on the hour the suite runs at.
 beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-11-18T10:00:00')) })
-afterEach(() => { useCaption.getState().hide(); useCaption.setState({ last: '' }); hush.mockClear(); speak.mockClear(); prepareNative.mockClear(); h.voice = ''; bindCueState(null); _resetCueQueue(); _setSaidStore(); vi.useRealTimers() })
+afterEach(() => { useCaption.getState().hide(); useCaption.setState({ last: '' }); hush.mockClear(); speak.mockClear(); prepareNative.mockClear(); h.voice = ''; h.mobile = false; bindCueState(null); _resetCueQueue(); _setSaidStore(); vi.useRealTimers() })
 
 describe('what comes next after a rest', () => {
   test('the same exercise, then the next one down the list', () => {
@@ -1786,7 +1787,7 @@ describe('the rest-over line handed to a locked phone', () => {
     expect(restOverCue({ ...st, active: null })).toBe(null)
   })
   test('the plain style: the line with the voice settings', () => {
-    expect(restOverCue(st)).toEqual({ text: 'Rest is over', lang: 'en-GB', rate: 1, pitch: 1, voice: '' })
+    expect(restOverCue(st)).toEqual({ text: 'Rest is over', lang: 'en-GB', rate: 1, pitch: 1, volume: 1, voice: '' })
   })
   test('own style with no rest-over lines: nothing', () => {
     expect(restOverCue({ ...st, cueStyle: 'own', cueLines: {} })).toBe(null)
@@ -1794,7 +1795,7 @@ describe('the rest-over line handed to a locked phone', () => {
   test('a clip of one’s own wins, and carries the spoken line for a phone that lacks the clip file', () => {
     const hash = 'a'.repeat(64)
     const sounds = [{ id: 'c1', name: 'Go', m: { kind: 'audio', hash, mime: 'audio/wav', size: 1000, width: 1, height: 1, dur: 2 }, voice: 'restOver' }]
-    expect(restOverCue({ ...st, sounds })).toEqual({ clip: hash, text: 'Rest is over', lang: 'en-GB', rate: 1, pitch: 1, voice: '' })
+    expect(restOverCue({ ...st, sounds })).toEqual({ clip: hash, text: 'Rest is over', lang: 'en-GB', rate: 1, pitch: 1, volume: 1, voice: '' })
   })
   test('booking the rest does not use up the on-screen line\'s turn', async () => {
     const { _resetPicks } = await import('./voice-styles.js')
@@ -1814,8 +1815,8 @@ describe('the rest-over line handed to a locked phone', () => {
   })
   test('trainer mode uses trainerLockedRestLine for < 45s, >= 45s, and returns null on the workout’s last set', () => {
     const tr = { ...st, cueLevel: 'every', cueStyle: 'calm' }
-    expect(restOverCue(tr, { forIdx: 0, restSec: 30 })).toEqual({ text: 'In your own time.', lang: 'en-GB', rate: 1, pitch: 1, voice: '' })
-    expect(restOverCue(tr, { forIdx: 0, restSec: 90 })).toEqual({ text: '80 kilos for 8 reps. In your own time.', lang: 'en-GB', rate: 1, pitch: 1, voice: '' })
+    expect(restOverCue(tr, { forIdx: 0, restSec: 30 })).toEqual({ text: 'In your own time.', lang: 'en-GB', rate: 1, pitch: 1, volume: 1, voice: '' })
+    expect(restOverCue(tr, { forIdx: 0, restSec: 90 })).toEqual({ text: '80 kilos for 8 reps. In your own time.', lang: 'en-GB', rate: 1, pitch: 1, volume: 1, voice: '' })
     const doneAll = { ...tr, active: { ...tr.active, entries: [entry(BENCH, [set(80, 8, true)])] } }
     expect(restOverCue(doneAll, { forIdx: 0, restSec: 90 })).toBe(null)
   })
@@ -2002,5 +2003,48 @@ describe('AI Coach cached voice script integration (T9)', () => {
     const wDone = { ...st.active, end: Date.now(), entries: [{ ...st.active.entries[0], sets: [set(80, 6, true), set(80, 8, true)] }] }
     cues.finished(st, wDone)
     expect(spoken()[0]).toMatch(/Closer one\.$/)
+  })
+})
+
+describe('locked iPhone cues & restWarnCue', () => {
+  test('locked screen (document.hidden): mobile speaks when spokenLocked !== false, mutes when disabled or non-mobile', () => {
+    const prevDoc = globalThis.document
+    globalThis.document = { hidden: true }
+    vi.useFakeTimers()
+    try {
+      const base = S([entry(BENCH, [set(80, 8, true), set(80, 8), set(80, 8)])])
+      h.mobile = true
+      bindCueState(() => base)
+      cues.restStarted(0, 0, 90)
+      vi.advanceTimersByTime(1600)
+      expect(speak.mock.calls.length).toBeGreaterThan(0)
+
+      speak.mockClear()
+      bindCueState(() => ({ ...base, spokenLocked: false }))
+      cues.restStarted(0, 0, 90)
+      vi.advanceTimersByTime(1600)
+      expect(speak).not.toHaveBeenCalled()
+
+      h.mobile = false
+      bindCueState(() => base)
+      cues.restStarted(0, 0, 90)
+      vi.advanceTimersByTime(1600)
+      expect(speak).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+      if (prevDoc === undefined) delete globalThis.document
+      else globalThis.document = prevDoc
+    }
+  })
+
+  test('restWarnCue honors Off / 10 s / 30 s and minimum rest margin', () => {
+    const base = S([entry(BENCH, [set(80, 8, true), set(80, 8)])])
+    const endsAt = Date.now() + 90_000
+    expect(restWarnCue({ ...base, restWarnSec: 0 }, { forIdx: 0, endsAt, restSec: 90 })).toBeNull()
+    expect(restWarnCue({ ...base, spokenLocked: false }, { forIdx: 0, endsAt, restSec: 90 })).toBeNull()
+    expect(restWarnCue(base, { forIdx: 0, endsAt, restSec: 15 })).toBeNull()
+    expect(restWarnCue(base, { forIdx: 0, endsAt, restSec: 90 })).toEqual({ at: endsAt - 10000, line: expect.objectContaining({ text: expect.stringContaining('10 seconds') }) })
+    expect(restWarnCue({ ...base, restWarnSec: 30 }, { forIdx: 0, endsAt, restSec: 35 })).toBeNull()
+    expect(restWarnCue({ ...base, restWarnSec: 30 }, { forIdx: 0, endsAt, restSec: 90 })).toEqual({ at: endsAt - 30000, line: expect.objectContaining({ text: expect.stringContaining('30 seconds') }) })
   })
 })

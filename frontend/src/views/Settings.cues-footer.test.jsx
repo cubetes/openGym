@@ -83,15 +83,19 @@ const mount = async () => {
 }
 const OLD = 'Only while the app is on screen. Music turns down for a moment, it never stops.'
 const LOCKED = 'With the iPhone locked, the end of a rest is still said, unless it is on silent.'
+const FULL_LOCKED = 'Plays over headphones or speaker even when locked and on silent. Music turns down for a moment, it never stops.'
 
 describe('Settings, spoken cues footer', () => {
-  it('iPhone app: says a locked phone still speaks the end of a rest', async () => {
+  it('iPhone app: says locked audio plays over headphones or speaker, and restores old note if locked voice is switched off', async () => {
     mocks.MOBILE = true
     mocks.platform = 'ios'
     globalThis.Capacitor = { getPlatform: () => 'ios' }
     await mount()
-    expect(host.textContent).toContain('Only while the app is on screen. ' + LOCKED + ' Music turns down for a moment, it never stops.')
+    expect(host.textContent).toContain(FULL_LOCKED)
     expect(host.textContent).not.toContain(OLD)
+    mocks.S.spokenLocked = false
+    await mount()
+    expect(host.textContent).toContain('Only while the app is on screen. ' + LOCKED + ' Music turns down for a moment, it never stops.')
   })
 
   it('Android app and the web: unchanged', async () => {

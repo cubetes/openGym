@@ -7,12 +7,14 @@ import { api } from '../lib/api.js'
 import { t } from '../lib/i18n.js'
 import { deviceId } from '../lib/push.js'
 import { MOBILE, onAppActive } from '../lib/mobile.js'
-import { onVoiceLine, onVoiceLoading, armRestAlert, bindNativeRest, disarmRestAlert, holdRestAlert, toneNative } from '../lib/rest-alert.js'
+import { onVoiceLine, onVoiceLoading, armRestAlert, bindNativeRest, disarmRestAlert, holdRestAlert, toneNative, setLockedAudioNative } from '../lib/rest-alert.js'
 import { useStore } from './useStore.js'
 import { REST_MAX } from '../lib/duration.js'
 import { accentValue } from '../lib/accent.js'
 import { COUNT_IN_SEC, chainCues, heldSec, phaseLeft, resumedEnd, shouldWait } from '../lib/auto-holds.js'
-import { cues, bindCueState, restOverCue } from '../lib/spoken-cues.js'
+import { cues, bindCueState, restOverCue, restWarnCue } from '../lib/spoken-cues.js'
+import { lockedVoiceOn } from '../lib/voice-styles.js'
+import { restTicksOn, restAutoHideOf } from '../lib/rest-prefs.js'
 import { refreshVoices } from '../lib/speech.js'
 import { refreshNatural, setNaturalAllowed, onNatural, naturalState } from '../lib/natural-voice.js'
 import { useVoiceLevel } from '../lib/voice-level.js'
@@ -73,7 +75,8 @@ const bookRestEnd = (endsAt, totalSec, kind) => {
   // it (go, hold done, the next ones) are booked with it, for a phone that stays locked.
   const next = autoPeek()
   const chain = next ? chainCues({ start: 'rest', at: endsAt, name: next.label, plan: next.plan, forecast: autoForecast(next), words: autoWords }) : null
-  armRestAlert(endsAt, { title: chain ? chain.title : switching ? t('Switch sides') : restOverTitle(line), countdownTitle: switching ? t('Switch sides') : t('Rest'), totalSec, ...alertPrefs(S, switching ? null : useUI.getState().timer?.rk), ...(chain ? { cues: chain.cues } : {}), ...(switching || chain ? {} : { line: restOverCue(S, { forIdx: useUI.getState().timer?.forIdx, restSec: totalSec }) }) })
+  const warn = switching || chain ? null : restWarnCue(S, { forIdx: useUI.getState().timer?.forIdx, endsAt, restSec: totalSec })
+  armRestAlert(endsAt, { title: chain ? chain.title : switching ? t('Switch sides') : restOverTitle(line), countdownTitle: switching ? t('Switch sides') : t('Rest'), totalSec, ...alertPrefs(S, switching ? null : useUI.getState().timer?.rk), ...(chain ? { cues: chain.cues } : {}), ...(switching || chain ? {} : { line: restOverCue(S, { forIdx: useUI.getState().timer?.forIdx, restSec: totalSec }), ...(warn ? { warn } : {}) }) })
     .then(ok => {
       // Only for the rest that asked: one skipped or moved since then has booked its own end.
       const tm = useUI.getState().timer
@@ -154,6 +157,7 @@ const runToast = set => {
 }
 let timerInt = null
 let timerTick = null
+let readyHideTm = null
 let workInt = null
 let workTick = null
 let workDone = null
@@ -288,9 +292,16 @@ const runRest = (set, get) => {
       cancelPushRestTimer()
       stopRestTicking()
       set({ timer: { ...tm, left: 0, ready: true } })
+      if (restAutoHideOf(st)) {
+        clearTimeout(readyHideTm)
+        readyHideTm = setTimeout(() => {
+          const cur = useUI.getState().timer
+          if (cur?.ready && cur?.endsAt === tm.endsAt) useUI.getState().stopRest()
+        }, 3000)
+      }
       return
     }
-    if (left <= 3) beep(snd, 660, 0.1)
+    if (left <= 3 && restTicksOn(st)) beep(snd, 660, 0.1)
     if (seenLive) cues.restLeft(left, tm.total)
     set({ timer: { ...tm, left } })
   }
@@ -403,6 +414,7 @@ export const useUI = create((set, get) => ({
     set({ timer: { left: sec, total: sec, endsAt, forIdx, ...(forSet != null ? { forSet } : {}), ...(kind === 'switch' ? { kind } : {}), ...(kind !== 'switch' && REST_KINDS.includes(rest) ? { rk: rest } : {}), ...(next ? { autoNext: next.label } : {}) } })
     bookRestEnd(endsAt, sec, kind)
     runRest(set, get)
+    syncLockedAudio()
     // Spoken cues: the next set, said as the rest begins (lib/spoken-cues.js).
     if (kind !== 'switch') cues.restStarted(forIdx, forSet, sec)
   },
@@ -528,12 +540,14 @@ export const useUI = create((set, get) => ({
     runRest(set, get)
   },
   stopRest() {
+    clearTimeout(readyHideTm); readyHideTm = null
     stopRestTicking()
     // Skip, Dismiss, a rest replacing this one and "rest off" all take the native alarm and
     // its notifications down with it, or the alert fires after the user already moved on.
     disarmRestAlert()
     if (get().timer) cancelPushRestTimer()
     set({ timer: null })
+    syncLockedAudio()
   },
 
   /* ---- work timer (issue #16) ----
@@ -904,9 +918,19 @@ bindNativeRest(ev => {
 // Spoken cues read the profile (on or off, the rate, the running workout) from the store.
 bindCueState(() => useStore.getState?.()?.S, (mut, push) => useStore.getState().update(mut, push))
 
+const syncLockedAudio = () => {
+  if (!MOBILE) return
+  const st = useStore.getState?.()
+  const S = st?.S
+  const active = !!(S?.active && !st?.tourSandbox && S?.spokenCues === true && lockedVoiceOn(S) && S?.active?.voiceMuted !== true)
+  setLockedAudioNative(active)
+}
+
 // The phone's voice list for the automatic voice (#1390): at load, and again whenever the app
 // comes back (a voice may have been downloaded or deleted in iPhone Settings meanwhile).
 if (MOBILE) {
+  syncLockedAudio()
+  useStore.subscribe?.(syncLockedAudio)
   refreshVoices().catch(() => {})
   // The first Natural model load after a restart or an update is slow (iOS prepares it for the chip):
   // start it at launch by making the fixed lines, so a workout's first line is not left to the Apple voice.

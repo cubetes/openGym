@@ -44,6 +44,8 @@ import { onNatural } from '../lib/natural-voice.js'
 import VoiceSettings, { VoiceList, voiceRowValue } from '../components/VoiceSettings.jsx'
 import { bandsSheet } from '../components/Bands.jsx'
 import { bandsOf } from '../lib/bands.js'
+import { REST_PRESET_IDS, compoundRestOf, restWarnSecOf, restStepOf, restAutoHideOf, restTicksOn, restPresetOf, applyRestPreset } from '../lib/rest-prefs.js'
+import { cueLevelOf, cueStyleOf, STYLE_COPY, lockedVoiceOn, sampleLine } from '../lib/voice-styles.js'
 import { sampleCue } from '../lib/spoken-cues.js'
 import { muscleTargetsSheet } from '../components/WeeklySets.jsx'
 import { aboutYouSheet } from '../components/StrengthLevel.jsx'
@@ -500,19 +502,22 @@ export default function Settings({ page = null, find = null, via = null, entryKe
     library: libraryOn(config, user),
     rotation: scheduleModeOf(S) === 'rotation' && !externalQ,
     spokenCues: S.spokenCues === true,
+    dailyForm: S.dailyForm === true,
+    trainerVoice: speechSupported() && cueLevelOf(S) === 'every' && cueStyleOf(S) !== 'own',
+    coachVoice: speechSupported() && cueLevelOf(S) === 'every' && cueStyleOf(S) !== 'own' && Boolean(DEMO || coachLocal?.mode === 'byok' || S?.coach?.consent?.agreedAt),
     // Settings → Modules: which feature areas are on (pageVisible and the search ask it).
     mod: id => isOn(S, id),
   }
   const on = id => isOn(S, id)
   const mode = scheduleModeOf(S)
   const layout = ['list', 'compact', 'focus'].includes(S.workoutView) ? S.workoutView : 'cards'
-  const layoutLabel = { cards: t('Cards'), list: t('List'), compact: t('Compact') }[layout]
+  const layoutLabel = { cards: t('Cards'), list: t('List'), compact: t('Compact'), focus: t('Focus') }[layout]
   const activeProfile = (S.equipProfiles || []).find(p => p.id === S.activeEquipId)
   const themeLabel = { dark: t('Dark'), light: t('Light'), system: t('System') }[S.theme || 'dark'] || t('Dark')
   // The value a root row shows, so most questions are answered without opening the page.
   const preview = {
-    workout: () => (S.restSec > 0 ? t('{0} rest', fmtRest(S.restSec)) : t('No rest timer')) + ' · ' + layoutLabel,
-    alerts: () => [S.sound ? t('Sound') : null, canVibrate && S.vibrate !== false ? t('Vibrate') : null, S.timerFlash ? t('Flash') : null].filter(Boolean).join(' · ') || t('Silent'),
+    workout: () => layoutLabel,
+    alerts: () => (S.restSec > 0 ? fmtRest(S.restSec) : t('No rest timer')) + ' · ' + ([S.sound ? t('Sound') : null, canVibrate && S.vibrate !== false ? t('Vibrate') : null, S.timerFlash ? t('Flash') : null, S.spokenCues === true ? t('Voice') : null].filter(Boolean).join(' · ') || t('Silent')),
     reminders: () => (S.reminder?.on ? (S.reminder.time || DEF.reminder?.time || '') : t('Off')),
     plan: () => (mode === 'rotation' ? t('Rotation') : t('Fixed Week')) + ' · ' + shortWeekday(weekStartOf(S)),
     units: () => (S.unit || 'kg') + ' · ' + (LANGS[lang] || lang),
@@ -542,60 +547,11 @@ export default function Settings({ page = null, find = null, via = null, entryKe
   }
 
   /* ---------------- the pages ---------------- */
-  const restRow = <Row icon="timer" iconTint="var(--orange)" title={t('Rest timer')} value={fmtRest(S.restSec)} accessory="chevron"
-    onClick={() => durationSheet({
-      title: t('Rest timer'), value: S.restSec, max: REST_MAX, off: t('Off'),
-      footer: t('Scroll to 0:00 to turn the rest timer off.'),
-      onDone: v => update(s => { s.restSec = v }),
-    })} />
-  // Default for a rest-pause burst added live on a plain set. A planned exercise's own "Rest (s)"
-  // (in its drop set / burst config) overrides it, the same way the main rest timer is the
-  // fallback for an exercise without a rest of its own. On the wheel too, 5 s to 5 min: the
-  // burst's rest is never 0 (lib/history.js keeps it at 5 s at least), so the wheel stops there.
-  const restPauseRow = <Row icon="bolt" iconTint="var(--orange)" title={t('Rest-pause rest')} value={fmtDuration(S.restPauseSec || 15)} accessory="chevron"
-    onClick={() => durationSheet({
-      title: t('Rest-pause rest'), value: S.restPauseSec || 15, min: REST_PAUSE_MIN, max: REST_PAUSE_MAX,
-      footer: t('The short break between the bursts of a rest-pause set.'),
-      onDone: v => update(s => { s.restPauseSec = v }),
-    })} />
-
-  // The rest between warm-up sets for every exercise without its own (Discord: seals' "separate
-  // warm-up rest"). Absent is like the work sets, 0 no timer (lib/supersetFlow.js warmupRestSecFor).
-  const warmAll = typeof S.warmupRestSec === 'number' ? S.warmupRestSec : null
-  const setWarm = v => update(s => { if (v === null) delete s.warmupRestSec; else s.warmupRestSec = v })
-  const warmupRestRow = <Row icon="timer" iconTint="var(--yellow)" title={t('Rest between warm-ups')} accessory="chevron"
-    subtitle={t('The last warm-up still gets the full rest before your first work set.')}
-    value={warmAll === null ? t('Like the work sets') : warmAll > 0 ? fmtRest(warmAll) : t('No timer')}
-    onClick={() => menuSheet({
-      title: t('Rest between warm-ups'),
-      items: [
-        { icon: 'timer', label: t('Like the work sets'), on: warmAll === null, onClick: () => setWarm(null) },
-        { icon: 'pause', label: t('No timer'), on: warmAll === 0, onClick: () => setWarm(0) },
-        { icon: 'clock', label: t('Pick a time'), on: warmAll > 0, onClick: () => durationSheet({
-          title: t('Rest between warm-ups'), value: warmAll > 0 ? warmAll : 30, max: REST_MAX, off: t('No timer'),
-          onDone: v => setWarm(v > 0 ? v : 0),
-        }) },
-      ],
-    })} />
-
-  // The rest into the next exercise for every exercise without its own (D#487). Absent is like
-  // the work sets, 0 no timer (lib/supersetFlow.js transitionRestFor).
-  const nextAll = typeof S.nextRestSec === 'number' ? S.nextRestSec : null
-  const setNext = v => update(s => { if (v === null) delete s.nextRestSec; else s.nextRestSec = v })
-  const nextRestRow = <Row icon="timer" iconTint="var(--teal)" title={t('Rest before the next exercise')} accessory="chevron"
-    subtitle={t('After the last set of an exercise, while you walk to the next machine.')}
-    value={nextAll === null ? t('Like the work sets') : nextAll > 0 ? fmtRest(nextAll) : t('No timer')}
-    onClick={() => menuSheet({
-      title: t('Rest before the next exercise'),
-      items: [
-        { icon: 'timer', label: t('Like the work sets'), on: nextAll === null, onClick: () => setNext(null) },
-        { icon: 'pause', label: t('No timer'), on: nextAll === 0, onClick: () => setNext(0) },
-        { icon: 'clock', label: t('Pick a time'), on: nextAll > 0, onClick: () => durationSheet({
-          title: t('Rest before the next exercise'), value: nextAll > 0 ? nextAll : 120, max: REST_MAX, off: t('No timer'),
-          onDone: v => setNext(v > 0 ? v : 0),
-        }) },
-      ],
-    })} />
+  const openRestWheel = () => durationSheet({
+    title: t('Rest timer'), value: S.restSec, max: REST_MAX, off: t('Off'),
+    footer: t('Scroll to 0:00 to turn the rest timer off.'),
+    onDone: v => update(s => { s.restSec = v }),
+  })
 
   const pages = {
     modules: () => <ModulesPage />,
@@ -632,12 +588,6 @@ export default function Settings({ page = null, find = null, via = null, entryKe
             { value: 'all', label: t('Every loaded lift'), subtitle: t('Heavy lifts get more rungs, light ones one or none.') },
           ]} />
       </Section>}
-      <Section title={t('Rest')} footer={t('Each exercise can have its own rest too. Set it in the exercise settings of a routine.')}>
-        {restRow}
-        {warmupRestRow}
-        {nextRestRow}
-        {restPauseRow}
-      </Section>
       <Section title={t('Logging')}>
         {/* Two names for the same judgement, so the column asks in the scale you already think in.
             The (i) sits before the control: you read it on the way to the choice, not after it. */}
@@ -881,6 +831,10 @@ export default function Settings({ page = null, find = null, via = null, entryKe
       const flashOn = !!S.timerFlash
       const flashValue = appAndroid ? (S.restLightScreen !== false ? t('Wakes the screen') : t('Screen stays dark')) : t('Screen blinks')
       const cuesOn = S.spokenCues === true
+      const preset = restPresetOf(S)
+      const comp = compoundRestOf(S)
+      const warnSec = restWarnSecOf(S)
+      const step = restStepOf(S)
       // only while cues are on, as the old Voice row did; null while the voices load, the strip stays
       const voiceValue = cuesOn ? voiceRowValue({ ...voiceState(), stuck: voiceState().ios && !voiceState().auto }, pickedVoice()) ?? t('Automatic') : null
       const find = (...a) => a.map(x => t(x)).join('|')
@@ -892,7 +846,7 @@ export default function Settings({ page = null, find = null, via = null, entryKe
           // Turning the sound on is a tap: unlock the audio context now so a timer that ends
           // before the next set check can already sound (iOS, #152).
           onToggle: v => { if (v) unlock(true); update(s => { s.sound = v }) },
-          find: find('Play a sound'), stripFind: find('Sound', 'Play even on silent'),
+          find: find('Play a sound'), stripFind: find('Sound', 'Play even on silent', '3-2-1 countdown ticks'),
           value: S.sound ? soundName : undefined, onStrip: restSoundSheet, stripLabel: t('Sound options') },
         canVibrate && { key: 'vibrate', tint: 'var(--indigo)', icon: 'vibrate', name: t('Vibrate'), on: vibOn, label: vibOn ? `${t('Vibrate')}, ${vibValue}` : t('Vibrate'),
           onToggle: v => update(s => { s.vibrate = v }),
@@ -904,20 +858,90 @@ export default function Settings({ page = null, find = null, via = null, entryKe
           value: flashOn || appAndroid ? flashValue : undefined, onStrip: appAndroid ? flashSheet : undefined, stripLabel: t('Flash options') },
         // Spoken cues (lib/spoken-cues.js): the next set as a rest starts, "10 seconds", "Rest is
         // over" and the count of a hold, in the app's language. Off by default. The strip is the
-        // way into Settings → Timer alerts → Voice (components/VoiceSettings.jsx).
+        // way into Settings → Rest & alerts → Voice (components/VoiceSettings.jsx).
         speech && { key: 'cues', tint: 'var(--teal)', icon: 'chat', name: t('Spoken cues'), on: cuesOn, label: cuesOn ? `${t('Spoken cues')}, ${voiceValue}` : t('Spoken cues'),
           onToggle: v => { update(s => { s.spokenCues = v }); if (v) speak(sampleCue(S.unit), { ...voiceOpts(S), patient: true }) },
           find: find('Spoken cues'), stripFind: find('Voice'),
           value: cuesOn ? voiceValue : undefined, onStrip: () => nav('/settings/voice'), stripLabel: t('Voice') },
       ].filter(Boolean)
+      const REST_CHIPS = [60, 90, 120, 180]
+      const openCompSheet = () => menuSheet({
+        title: t('Compound lifts'),
+        items: [
+          { icon: 'timer', label: t('Like the work sets'), on: comp === null, onClick: () => update(s => { delete s.compoundRestSec }) },
+          { icon: 'pause', label: t('No timer'), on: comp === 0, onClick: () => update(s => { s.compoundRestSec = 0 }) },
+          { icon: 'clock', label: t('Pick a time'), on: comp > 0, onClick: () => durationSheet({
+            title: t('Compound lifts'), value: comp > 0 ? comp : 180, max: REST_MAX, off: t('No timer'),
+            onDone: v => update(s => { s.compoundRestSec = v > 0 ? v : 0 }),
+          }) },
+        ],
+      })
+      const REST_PRESET_LABEL = { strength: 'Strength', hypertrophy: 'Hypertrophy', conditioning: 'Conditioning' }
+      const level = cueLevelOf(S)
+      const styleTitle = t(STYLE_COPY[cueStyleOf(S)][0])
+      const speechNote = MOBILE && (ios || iPhone)
+        ? (lockedVoiceOn(S)
+          ? t('Plays over headphones or speaker even when locked and on silent. Music turns down for a moment, it never stops.')
+          : t('Only while the app is on screen. With the iPhone locked, the end of a rest is still said, unless it is on silent. Music turns down for a moment, it never stops.'))
+        : t('Only while the app is on screen. Music turns down for a moment, it never stops.')
       return <>
+        <Section title={t('Rest timer')} footer={t('Each exercise can have its own rest too. Set it in the exercise settings of a routine.')}>
+          <div className="rest-intent" role="group" aria-label={t('Training focus')}>
+            {REST_PRESET_IDS.map(id => <button key={id} type="button" className={'ri-pill' + (preset === id ? ' on' : '')}
+              aria-pressed={preset === id} onClick={() => update(s => { applyRestPreset(s, id) })}>{t(REST_PRESET_LABEL[id])}</button>)}
+            <button type="button" className={'ri-pill' + (preset === 'custom' ? ' on' : '')} aria-pressed={preset === 'custom'} onClick={openRestWheel}>{t('Custom')}</button>
+          </div>
+          <button type="button" className="lrow tap rest-dial-row" data-find={t('Rest timer')} onClick={openRestWheel}>
+            <span className="lrow-i" style={{ '--tint': 'var(--orange)' }}><Icon name="timer" /></span>
+            <span className="lrow-m">
+              <span className="lrow-t">{t('Rest timer')}</span>
+              <span className="lrow-s">{t('Default rest between work sets')}</span>
+            </span>
+            <span className="rest-dial-v">{S.restSec > 0 ? fmtRest(S.restSec) : t('Off')}</span>
+            <Icon name="chevronRight" className="lrow-c" />
+          </button>
+          <div className="rest-chips" role="group" aria-label={t('Quick picks')}>
+            {REST_CHIPS.map(sec => <button key={sec} type="button" className={'rc-chip' + (S.restSec === sec ? ' on' : '')}
+              aria-pressed={S.restSec === sec} onClick={() => update(s => { s.restSec = sec })}>{fmtRest(sec)}</button>)}
+            <button type="button" className={'rc-chip' + (S.restSec > 0 && !REST_CHIPS.includes(S.restSec) ? ' on' : '')} onClick={openRestWheel}>{t('Wheel…')}</button>
+          </div>
+          <Row icon="barbell" iconTint="var(--orange)" title={t('Compound lifts')}
+            subtitle={t('Squats, benches, deadlifts, rows, overhead presses')} accessory="chevron"
+            value={comp === null ? t('Like the work sets') : comp === 0 ? t('No timer') : fmtRest(comp)}
+            onClick={openCompSheet} />
+          <Row icon="timer" iconTint="var(--orange)" title={t('Before rest ends')}>
+            <Segmented className="seg-inline"
+              options={[{ value: 0, label: t('Off') }, { value: 10, label: t('{0} s', 10) }, { value: 30, label: t('{0} s', 30) }]}
+              value={warnSec} onChange={v => update(s => { if (v === 10) delete s.restWarnSec; else s.restWarnSec = v })} />
+          </Row>
+          <Row icon="slider" iconTint="var(--teal)" title={t('More timers & bar')}
+            find={find('More timers & bar', 'Rest between warm-ups', 'Rest before the next exercise', 'Rest-pause rest', 'Quick − / + buttons', 'When rest hits 0:00')}
+            subtitle={t('Warm-ups, switches, rest-pause, ±{0}s', step)} accessory="chevron" onClick={moreRestTimersSheet} />
+        </Section>
+        <h2 className="sect-t">{t('When it rings')}</h2>
         <div className="alert-grid">
           {tiles.map(({ key, ...tile }, i) => <AlertTile key={key} {...tile} wide={tiles.length % 2 === 1 && i === tiles.length - 1} />)}
         </div>
+        {speech && cuesOn && <div className="vdock">
+          <div className="vdock-top">
+            <div className="vdock-meta">
+              <span className="vdock-k">{t('Active voice')}</span>
+              <span className="vdock-v">{voiceValue} · {styleTitle}</span>
+            </div>
+            <Button size="sm" variant="tinted" icon="play" onClick={() => speak(sampleLine(S) || sampleCue(S.unit), { ...voiceOpts(S), patient: true })}>{t('Try')}</Button>
+          </div>
+          <Segmented className="vdock-seg"
+            options={[{ value: 'end', label: t('Minimal') }, { value: 'rest', label: t('Next set') }, { value: 'every', label: t('Trainer') }]}
+            value={level} onChange={v => update(s => { s.cueLevel = v })} />
+          <button type="button" className="vdock-go" onClick={() => nav('/settings/voice')}>
+            <span>{t('Voice studio')}</span>
+            <span className="vdock-go-v">{t('Customize')}<Icon name="chevronRight" /></span>
+          </button>
+        </div>}
         <div className="alert-foot">
           {speech ? <>
             <p className="sect-f">{t('Says your next set, “10 seconds” and “Rest is over”, and counts holds down.')}</p>
-            <p className="sect-f">{MOBILE && iPhone ? t('Only while the app is on screen. With the iPhone locked, the end of a rest is still said, unless it is on silent. Music turns down for a moment, it never stops.') : t('Only while the app is on screen. Music turns down for a moment, it never stops.')}</p>
+            <p className="sect-f">{speechNote}</p>
             {iPhone && !canVibrate && <p className="sect-f" data-find={find('Vibrate')}>{t('iPhone doesn’t let openGym vibrate. A sound or a flash does the job.')}</p>}
           </> : <p className="sect-f" data-find={find('Spoken cues', 'Voice')}>{t('This browser can’t speak. Try another one.')}</p>}
         </div>
@@ -1646,11 +1670,16 @@ export function RestSoundSheet({ close }) {
         the timer. On, in Safari the phone treats the timer like a music player (exclusive, and
         the music app is not told it may resume), so it is a choice, off by default. In the iPhone
         app only the native end tone rings through, and music keeps playing (lib/sound.js). */}
-    {slot === 'rest' && playOnSilentSupported() && <Section>
-      <Row icon="speaker" iconTint="var(--orange)" title={t('Play even on silent')}
+    {slot === 'rest' && <Section>
+      <Row icon="speaker" iconTint="var(--pink)" title={t('3-2-1 countdown ticks')}
+        subtitle={t('Quiet beeps on the last 3 seconds while the app is open.')}>
+        <Switch aria-label={t('3-2-1 countdown ticks')} checked={restTicksOn(S)}
+          onChange={v => useStore.getState().update(s => { s.restTicks = v })} />
+      </Row>
+      {playOnSilentSupported() && <Row icon="speaker" iconTint="var(--orange)" title={t('Play even on silent')}
         subtitle={<>{MOBILE ? t('The end of a rest rings through silent. Music turns down for it and keeps playing.') : t('Music playing on this phone stops during a workout and does not resume by itself.')}<br />{t('iPhone only')}</>}>
         <Switch checked={!!S.soundOnSilent} onChange={v => useStore.getState().update(s => { s.soundOnSilent = v })} />
-      </Row>
+      </Row>}
     </Section>}
     <OwnSounds slot={slot} />
     {slot === 'rest' && <RestKindSounds S={S} />}
@@ -1659,6 +1688,72 @@ export function RestSoundSheet({ close }) {
   </>
 }
 const restSoundSheet = () => useUI.getState().openSheet(close => <RestSoundSheet close={close} />)
+
+function MoreRestTimersSheet({ close }) {
+  const S = useStore(s => s.S)
+  const update = useStore(s => s.update)
+  const warmAll = typeof S.warmupRestSec === 'number' ? S.warmupRestSec : null
+  const setWarm = v => update(s => { if (v === null) delete s.warmupRestSec; else s.warmupRestSec = v })
+  const nextAll = typeof S.nextRestSec === 'number' ? S.nextRestSec : null
+  const setNext = v => update(s => { if (v === null) delete s.nextRestSec; else s.nextRestSec = v })
+  const step = restStepOf(S)
+  const autoHide = restAutoHideOf(S)
+  return <>
+    <h3>{t('More timers & bar')}</h3>
+    <Section>
+      <Row icon="timer" iconTint="var(--yellow)" title={t('Rest between warm-ups')} accessory="chevron"
+        subtitle={t('The last warm-up still gets the full rest before your first work set.')}
+        value={warmAll === null ? t('Like the work sets') : warmAll > 0 ? fmtRest(warmAll) : t('No timer')}
+        onClick={() => menuSheet({
+          title: t('Rest between warm-ups'),
+          items: [
+            { icon: 'timer', label: t('Like the work sets'), on: warmAll === null, onClick: () => setWarm(null) },
+            { icon: 'pause', label: t('No timer'), on: warmAll === 0, onClick: () => setWarm(0) },
+            { icon: 'clock', label: t('Pick a time'), on: warmAll > 0, onClick: () => durationSheet({
+              title: t('Rest between warm-ups'), value: warmAll > 0 ? warmAll : 30, max: REST_MAX, off: t('No timer'),
+              onDone: v => setWarm(v > 0 ? v : 0),
+            }) },
+          ],
+        })} />
+      <Row icon="timer" iconTint="var(--teal)" title={t('Rest before the next exercise')} accessory="chevron"
+        subtitle={t('After the last set of an exercise, while you walk to the next machine.')}
+        value={nextAll === null ? t('Like the work sets') : nextAll > 0 ? fmtRest(nextAll) : t('No timer')}
+        onClick={() => menuSheet({
+          title: t('Rest before the next exercise'),
+          items: [
+            { icon: 'timer', label: t('Like the work sets'), on: nextAll === null, onClick: () => setNext(null) },
+            { icon: 'pause', label: t('No timer'), on: nextAll === 0, onClick: () => setNext(0) },
+            { icon: 'clock', label: t('Pick a time'), on: nextAll > 0, onClick: () => durationSheet({
+              title: t('Rest before the next exercise'), value: nextAll > 0 ? nextAll : 120, max: REST_MAX, off: t('No timer'),
+              onDone: v => setNext(v > 0 ? v : 0),
+            }) },
+          ],
+        })} />
+      <Row icon="bolt" iconTint="var(--orange)" title={t('Rest-pause rest')} value={fmtDuration(S.restPauseSec || 15)} accessory="chevron"
+        subtitle={t('The short break between the bursts of a rest-pause set.')}
+        onClick={() => durationSheet({
+          title: t('Rest-pause rest'), value: S.restPauseSec || 15, min: REST_PAUSE_MIN, max: REST_PAUSE_MAX,
+          footer: t('The short break between the bursts of a rest-pause set.'),
+          onDone: v => update(s => { s.restPauseSec = v }),
+        })} />
+    </Section>
+    <Section title={t('Rest bar')}>
+      <Row icon="timer" iconTint="var(--teal)" title={t('Quick − / + buttons')}>
+        <Segmented className="seg-inline"
+          options={[{ value: 15, label: t('{0} s', 15) }, { value: 30, label: t('{0} s', 30) }]}
+          value={step} onChange={v => update(s => { if (v === 15) delete s.restStepSec; else s.restStepSec = v })} />
+      </Row>
+      <Row icon="timer" iconTint="var(--grey)" title={t('When rest hits 0:00')}>
+        <Segmented className="seg-inline"
+          options={[{ value: 'stay', label: t('Stay') }, { value: 'hide', label: t('Hide after 3 s') }]}
+          value={autoHide ? 'hide' : 'stay'} onChange={v => update(s => { if (v === 'hide') s.restAutoHide = true; else delete s.restAutoHide })} />
+      </Row>
+    </Section>
+    <div style={{ height: 14 }} />
+    <Button variant="primary" onClick={close}>{t('Done')}</Button>
+  </>
+}
+const moreRestTimersSheet = () => useUI.getState().openSheet(close => <MoreRestTimersSheet close={close} />)
 
 // The options of the Vibrate and Flash tiles: one switch each, off or on by the setting's default.
 function AlertSwitchSheet({ close, title, row, subtitle, field, dflt }) {

@@ -48,7 +48,7 @@ export function buildCues(cues) {
     .map(c => ({ dt: Math.round(c.dt), title: c.title }))
 }
 
-export function buildRestAlert({ at, title, countdownTitle, totalSec, accent, sound = true, classic = false, tone = null, vibrate = true, alarmBuzz = false, lightScreen = true, cues = null, countdown = true, line = null, now = Date.now() } = {}) {
+export function buildRestAlert({ at, title, countdownTitle, totalSec, accent, sound = true, classic = false, tone = null, vibrate = true, alarmBuzz = false, lightScreen = true, cues = null, countdown = true, line = null, warn = null, now = Date.now() } = {}) {
   if (typeof at !== 'number' || !(at > now)) return null
   // Settings → Sound (#306): one of lib/sound.js REST_SOUNDS; without one, `classic` decides, as before.
   // 'u:<hash>': a sound of one's own (lib/user-sounds.js), which the native side plays from its file.
@@ -89,6 +89,7 @@ export function buildRestAlert({ at, title, countdownTitle, totalSec, accent, so
     countdown: countdown !== false,
     // The rest-over line for a locked iPhone (spoken-cues.js restOverCue), or null.
     line,
+    ...(warn ? { warn } : {}),
   }
 }
 
@@ -120,7 +121,7 @@ const restPlugin = () => pluginP || (pluginP = (async () => {
 export function armRestAlert(at, opts = {}) {
   if (!MOBILE) return Promise.resolve(false)
   const mine = ++token
-  const alert = buildRestAlert({ at, title: opts.title, countdownTitle: opts.countdownTitle, totalSec: opts.totalSec, accent: opts.accent, sound: opts.sound, classic: opts.classic === true, tone: opts.tone, vibrate: opts.vibrate !== false, alarmBuzz: !!opts.alarmBuzz, lightScreen: opts.lightScreen !== false, cues: opts.cues, countdown: opts.countdown !== false, line: opts.line })
+  const alert = buildRestAlert({ at, title: opts.title, countdownTitle: opts.countdownTitle, totalSec: opts.totalSec, accent: opts.accent, sound: opts.sound, classic: opts.classic === true, tone: opts.tone, vibrate: opts.vibrate !== false, alarmBuzz: !!opts.alarmBuzz, lightScreen: opts.lightScreen !== false, cues: opts.cues, countdown: opts.countdown !== false, line: opts.line, warn: opts.warn })
   if (!alert) return Promise.resolve(false)
   // Outside the chain and never awaited: the alarm, its tone and the alarm buzz do not need the
   // notification permission, and a dialog left open while the phone is put away must not hold
@@ -205,10 +206,11 @@ export function toneNative(kind, { onSilent = false, at = 0 } = {}) {
 // `voice`: a voice's id from voicesNative (Settings → Timer alerts → Voice), '' for the default;
 // `pitch` 0.5 to 2; `fallback`: the Apple voice's id when `voice` is a natural one that is not ready in time. Resolves true, false, or 'muted' (the phone's volume is 0). An app from before v1.4.5's voice picker ignores both.
 // `patient`: a Settings sample waits for the natural voice (the model may still be loading) instead of the cue's 2 s cover.
-export function speakNative(text, { lang = '', rate = 1, pitch = 1, voice = '', fallback = '', onSilent = false, flush = false, patient = false } = {}) {
+export function speakNative(text, { lang = '', rate = 1, pitch = 1, volume = 1, voice = '', fallback = '', onSilent = false, flush = false, patient = false } = {}) {
   if (!MOBILE || !text) return Promise.resolve(false)
+  const vol = Number.isFinite(volume) ? Math.min(1, Math.max(0.1, volume)) : 1
   return restPlugin()
-    .then(plugin => (plugin ? plugin.RestAlert.speak({ text: String(text), lang: String(lang || ''), rate: Number(rate) || 1, pitch: Number(pitch) || 1, voice: String(voice || ''), fallback: String(fallback || ''), onSilent: onSilent === true, flush: flush === true, patient: patient === true }).then(res => (res && res.muted === true ? 'muted' : true)) : false))
+    .then(plugin => (plugin ? plugin.RestAlert.speak({ text: String(text), lang: String(lang || ''), rate: Number(rate) || 1, pitch: Number(pitch) || 1, volume: vol, voice: String(voice || ''), fallback: String(fallback || ''), onSilent: onSilent === true, flush: flush === true, patient: patient === true }).then(res => (res && res.muted === true ? 'muted' : true)) : false))
     .catch(() => false)
 }
 
@@ -277,6 +279,18 @@ export function hushNative() {
   if (!MOBILE) return Promise.resolve(false)
   return restPlugin()
     .then(plugin => (plugin ? plugin.RestAlert.hush().then(() => true) : false))
+    .catch(() => false)
+}
+
+let lastLockedAudio = null
+/** Keeps the native audio session alive while a workout runs with locked-screen voice enabled. */
+export function setLockedAudioNative(active) {
+  const on = !!active
+  if (!MOBILE) return Promise.resolve(false)
+  if (lastLockedAudio === on) return Promise.resolve(true)
+  lastLockedAudio = on
+  return restPlugin()
+    .then(plugin => (plugin?.RestAlert?.setLockedAudio ? plugin.RestAlert.setLockedAudio({ active: on }).then(r => r?.ok !== false) : false))
     .catch(() => false)
 }
 
@@ -362,6 +376,7 @@ async function deliver(alert) {
     cues: alert.cues,
     countdown: alert.countdown,
     line: alert.line,
+    ...(alert.warn ? { warn: alert.warn } : {}),
   })
   return 'native'
 }
