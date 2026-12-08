@@ -4659,6 +4659,16 @@ export const PT_BR_OVERRIDES = {
   "When rest hits 0:00": "Quando o descanso zera",
   "{0} clip": "{0} clipe",
   "{0} clips": "{0} clipes",
+  "Coach voice lines": "Frases de voz do treinador",
+  "Custom spoken cues during workouts": "Dicas faladas personalizadas durante os treinos",
+  "Saved lines for {0} of {1}. {2}": "Frases salvas para {0} de {1}. {2}",
+  "Set up": "Configurar",
+  "Set up AI Coach to write custom spoken lines for your routines.": "Configure o treinador de IA para criar frases faladas para os seus treinos.",
+  "Stopped.": "Parado.",
+  "Stopped. Saved lines for {0} routine.": "Parado. Frases salvas para {0} treino.",
+  "Stopped. Saved lines for {0} routines.": "Parado. Frases salvas para {0} treinos.",
+  "Turning on the Coach also unlocks custom spoken lines in Voice settings.": "Ativar o treinador também libera frases faladas personalizadas nas configurações de Voz.",
+  "Writing {0} of {1} ({2}) · {3}s": "Escrevendo {0} de {1} ({2}) · {3} s",
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

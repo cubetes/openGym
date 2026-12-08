@@ -42,11 +42,14 @@ export const ADAPTERS = { anthropic, openai, gemini, minimax, openrouter, compat
 // somebody's laptop is slower still, so the OpenAI-compatible endpoint gets the long budget.
 export const TIMEOUT_MS = 10 * 60000
 export const LOCAL_ENDPOINT_TIMEOUT_MS = 25 * 60000
+export const VOICE_TIMEOUT_MS = 90000
+export const VOICE_MAX_TOKENS = 2048
 export const timeoutFor = provider => (provider === 'compatible' ? LOCAL_ENDPOINT_TIMEOUT_MS : TIMEOUT_MS)
 const PENDING_DAYS = 14
 const HANDLE_LENGTH = 16
 
 let job = null
+let jobCtl = null
 let lastError = null
 let last = null   // how the most recent job ended — the same shape the server's status() reports
 // Reported to the screens through the same status shape the server answers with; a toast is
@@ -217,6 +220,18 @@ const DROPPED = new Set(['cutoff', 'unreachable'])
 
 /* ---------- running a job ---------- */
 
+export function localCancel(id) {
+  if (!job || (id && job.id !== id)) return { ok: false }
+  const cur = job
+  job = null
+  try { jobCtl?.abort() } catch {}
+  jobCtl = null
+  if (cur.kind !== 'voice') {
+    last = { id: cur.id, kind: cur.kind, outcome: 'cancelled', errorClass: null, at: Date.now() }
+  }
+  return { ok: true }
+}
+
 async function start(S, kind, opts) {
   if (job) throw Object.assign(new Error(t('The Coach is already thinking about your training.')), { status: 409, code: 'busy' })
   if (!S?.coach?.consent?.agreedAt) throw Object.assign(new Error(t('The Coach needs your go-ahead first.')), { status: 403, code: 'consent' })
@@ -230,14 +245,23 @@ async function start(S, kind, opts) {
   await bumpDaily()
   watchApp()
   wentBackground = inBackground
-  job = { id: 'local-' + Date.now().toString(36), kind, state: 'running', startedAt: Date.now(), ...(opts.scheduled ? { trigger: 'scheduled' } : {}) }
-  lastError = null
+  const ctl = new AbortController()
+  const curJob = { id: 'local-' + Date.now().toString(36), kind, state: 'running', startedAt: Date.now(), ...(opts.scheduled ? { trigger: 'scheduled' } : {}) }
+  job = curJob
+  jobCtl = ctl
+  if (kind !== 'voice') lastError = null
   // Not awaited: the screens poll, exactly as they do against a server.
-  run(S, kind, opts, d, adapter).catch(e => { lastError = { errorClass: 'internal', detail: String(e && e.message || e) } }).finally(() => { job = null })
-  return { job }
+  run(S, kind, opts, d, adapter, curJob, ctl).catch(e => {
+    if (ctl.signal.aborted) return
+    if (kind !== 'voice') lastError = { errorClass: 'internal', detail: String(e && e.message || e) }
+  }).finally(() => {
+    if (jobCtl === ctl) jobCtl = null
+    if (job?.id === curJob.id) job = null
+  })
+  return { job: curJob }
 }
 
-async function run(S, kind, opts, d, adapter) {
+async function run(S, kind, opts, d, adapter, curJob, ctl) {
   const key = await getApiKey()
   // Web research on a chat question, with a provider that can search and the person's switch on.
   const useWeb = kind === 'ask' && !!HTTP_PROVIDERS[d.provider]?.web && S.coach?.web === true
@@ -248,7 +272,7 @@ async function run(S, kind, opts, d, adapter) {
     lang: getLang()   // what the app shows, which a profile that never picked a language does not store (#303)
   })
   if (kind === 'voice' && !payload.routine) {
-    await saveCoachDevice({ voice: { id: job.id, outcome: 'failed', errorClass: 'unusable', at: Date.now() } })
+    await saveCoachDevice({ voice: { id: curJob.id, outcome: 'failed', errorClass: 'unusable', at: Date.now() } })
     return
   }
   const model = d.model || HTTP_PROVIDERS[d.provider].defaultModel
@@ -256,17 +280,21 @@ async function run(S, kind, opts, d, adapter) {
   // simpler request is asked that way first instead of paying for the same 400s every launch.
   const base = baseUrlFor(d.provider, cfgOf(d))
   if (d.compat && d.compat.provider === d.provider && d.compat.base === base && d.compat.model === model) rememberCompatProfile(d.provider, cfgOf(d), model, d.compat.steps)
+  const limits = coachLimits(d)
+  const timeoutMs = kind === 'voice' ? Math.min(timeoutFor(d.provider), VOICE_TIMEOUT_MS) : timeoutFor(d.provider)
+  const maxTokens = kind === 'voice' ? Math.min(limits.maxOutputTokens, VOICE_MAX_TOKENS) : limits.maxOutputTokens
   const ask = () => runPipeline({
     adapter, cfg: cfgOf(d), kind, payload,
-    model, timeoutMs: timeoutFor(d.provider),
-    invokeOpts: { env: envOf(d, key), fetch: guardedFetch, maxTokens: coachLimits(d).maxOutputTokens, ...(useWeb ? { web: true } : {}) }
+    model, timeoutMs,
+    invokeOpts: { env: envOf(d, key), fetch: guardedFetch, signal: ctl.signal, maxTokens, ...(useWeb ? { web: true } : {}) }
   })
   let attempt = await ask()
   // Cut off because the app was in the background (#1290): once more, when it is back.
-  if (!attempt.ok && DROPPED.has(attempt.errorClass) && (wentBackground || inBackground)) {
+  if (!ctl.signal.aborted && !attempt.ok && DROPPED.has(attempt.errorClass) && (wentBackground || inBackground)) {
     await backInForeground()
+    if (ctl.signal.aborted) return
     wentBackground = false
-    if (job) job.resumed = true
+    if (job?.id === curJob.id) job.resumed = true
     if (notify && !opts.scheduled) notify({ kind: 'resumed' })
     attempt = await ask()
   }
@@ -280,18 +308,22 @@ async function run(S, kind, opts, d, adapter) {
   const steps = compatProfile(d.provider, cfgOf(d), used)
   const had = d.compat && d.compat.provider === d.provider && d.compat.base === base && d.compat.model === used ? d.compat.steps : null
   if (JSON.stringify(steps || null) !== JSON.stringify(had || null)) await saveCoachDevice({ compat: steps ? { provider: d.provider, base, model: used, steps } : null })
+  if (ctl.signal.aborted) {
+    if (kind === 'voice') await saveCoachDevice({ voice: { id: curJob.id, outcome: 'failed', errorClass: 'aborted', at: Date.now() } })
+    return
+  }
   if (!attempt.ok) {
-    if (kind === 'voice') {
-      await saveCoachDevice({ voice: { id: job.id, outcome: 'failed', errorClass: attempt.errorClass, at: Date.now() } })
-      return
-    }
     // There is no admin card on a phone, so the reason has to reach the person holding it:
     // the provider's own words for a refusal, the validator's for an answer that did not fit.
     const detail = attempt.detail || (Array.isArray(attempt.errors) && attempt.errors.length
       ? attempt.errors.slice(0, 3).map(String).join(' · ').slice(0, 300)
       : null)
+    if (kind === 'voice') {
+      await saveCoachDevice({ voice: { id: curJob.id, outcome: 'failed', errorClass: attempt.errorClass, ...(detail ? { detail } : {}), at: Date.now() } })
+      return
+    }
     lastError = { errorClass: attempt.errorClass, detail }
-    last = { id: job.id, kind, outcome: 'failed', errorClass: attempt.errorClass, at: Date.now() }
+    last = { id: curJob.id, kind, outcome: 'failed', errorClass: attempt.errorClass, at: Date.now() }
     // A failure no retry fixes settles the round, as on the server (core/due.js); a passing one
     // waits a quarter of an hour before the schedule tries again, instead of every minute.
     if (kind === 'review' && FINAL_FAILURES.has(attempt.errorClass)) await markReviewed()
@@ -300,19 +332,19 @@ async function run(S, kind, opts, d, adapter) {
     return
   }
   if (attempt.nochange) {
-    last = { id: job.id, kind, outcome: 'nochange', errorClass: null, at: Date.now(), reading: attempt.reading }
+    last = { id: curJob.id, kind, outcome: 'nochange', errorClass: null, at: Date.now(), reading: attempt.reading }
     if (kind === 'review') await markReviewed()
     if (notify) notify({ kind: 'nochange', reading: attempt.reading, scheduled: !!opts.scheduled })
     return
   }
   if (kind === 'voice') {
-    await saveCoachDevice({ voice: { id: job.id, outcome: 'ready', createdAt: Date.now(), ...attempt.result } })
+    await saveCoachDevice({ voice: { id: curJob.id, outcome: 'ready', createdAt: Date.now(), ...attempt.result } })
     return
   }
   // A question whose answer is a plan or a change-set (core/ask-actions.js) waits as that kind.
   const as = attempt.kind || kind
   const pending = {
-    id: job.id, kind: as, createdAt: Date.now(), expiresAt: Date.now() + PENDING_DAYS * 86400000,
+    id: curJob.id, kind: as, createdAt: Date.now(), expiresAt: Date.now() + PENDING_DAYS * 86400000,
     planHash: planHash(S), iteration: opts.iteration || 1,
     ...(kind === 'debrief' ? { workout: workoutMetaOf(S, opts.workoutId) } : {}),
     ...(as === 'ask' || as === 'adapt' ? { prev: waitingProposal((await loadCoachDevice()).pending) } : {}),
@@ -321,7 +353,7 @@ async function run(S, kind, opts, d, adapter) {
     ...attempt.result
   }
   await saveCoachDevice({ pending, ...(kind === 'review' ? { reviewedAt: Date.now() } : {}) })
-  last = { id: job.id, kind, outcome: 'ready', errorClass: null, at: Date.now() }
+  last = { id: curJob.id, kind, outcome: 'ready', errorClass: null, at: Date.now() }
   if (notify) notify({ kind: 'ready', pending, scheduled: !!opts.scheduled })
 }
 // Any review the model read counts as the latest one, asked for or scheduled, as on the server.
@@ -337,4 +369,7 @@ function workoutMetaOf(S, workoutId) {
 }
 
 // Test seam.
-export function _resetLocal() { job = null; lastError = null; last = null; inBackground = false; wentBackground = false; foregroundWaiters.length = 0 }
+export function _resetLocal() {
+  try { jobCtl?.abort() } catch {}
+  job = null; jobCtl = null; lastError = null; last = null; inBackground = false; wentBackground = false; foregroundWaiters.length = 0
+}
