@@ -385,7 +385,7 @@ function Typing({ S, kind, job, coachLocal, config, onCancel }) {
   return <div className="msg coach">
     <div className="bub typing"><i /><i /><i /></div>
     <div className="typing-eta">
-      <span>{line}{job?.startedAt ? ` · ${fmtElapsed(sec)}` : ''}</span> {eta}
+      <span><span key={job?.stage?.stage || 'idle'} className="typing-stage">{line}</span>{job?.startedAt ? <span className="typing-clock">{` · ${fmtElapsed(sec)}`}</span> : ''}</span> {eta}
       {local ? ' ' + t('A local model can take longer.') : ''}
       {' ' + (byok ? t('Keep openGym open while it answers. Leaving the app can drop the connection.') : t('Feel free to leave, it keeps going.'))}
       {onCancel && <div style={{ marginTop: 6 }}><Button size="sm" variant="tinted" onClick={onCancel}>{t('Cancel')}</Button></div>}
