@@ -2465,7 +2465,8 @@ describe('workout compact view', () => {
       workouts: [{ d: '2026-08-27', entries: [{ id: 'plain-bench', target: { reps: 5, weight: 60 }, note: 'Go up 2.5 next time', notePin: true, sets: [{ w: 60, r: 5, done: true }] }] }],
     })
 
-    const noteEls = [...container.querySelectorAll('.exnote.dense')]
+    expect(container.querySelector('.exnotes.dense')).toBeTruthy()
+    const noteEls = [...container.querySelectorAll('.exnotes.dense > .exnote.dense')]
     const notes = noteEls.map(el => el.textContent)
     expect(notes).toContain('Pause on chest')
     expect(notes).toContain('Bench pin 4')
@@ -4163,7 +4164,9 @@ describe('routine note at the top of the workout', () => {
   it('shows the note above the exercises, read from the routine', async () => {
     await mount([exercise('plain-bench', [false], { rid: 'A' })], 0, { routines: [rt('A', 'Push', 'Max 75 min.\nDrop the last set.')], active: { routineId: 'A' } })
     expect(cards()).toHaveLength(1)
-    expect(cards()[0].textContent).toBe('Max 75 min.\nDrop the last set.')
+    expect(cards()[0].querySelector('.wk-rnote-t').textContent).toBe('Routine note')
+    expect(cards()[0].querySelector('.wk-rnote-b').textContent).toBe('Max 75 min.\nDrop the last set.')
+    expect(cards()[0].querySelector('.wk-rnote-ch')).toBeNull()
     expect(cards()[0].getAttribute('role')).toBe('note')
     expect(mocks.S.active.note).toBeUndefined()
   })
@@ -4176,11 +4179,11 @@ describe('routine note at the top of the workout', () => {
   })
   it('puts each routine\'s note under its name when two were combined', async () => {
     await mount([exercise('plain-bench', [false])], 0, { routines: [rt('A', 'Push', 'one'), rt('B', 'Pull', 'two')], active: { routineIds: ['A', 'B'] } })
-    expect(cards().map(c => c.textContent)).toEqual(['Pushone', 'Pulltwo'])
+    expect(cards().map(c => [c.querySelector('.wk-rnote-t').textContent, c.querySelector('.wk-rnote-b').textContent])).toEqual([['Push', 'one'], ['Pull', 'two']])
   })
   it('names the routine when two were combined and only one has a note', async () => {
     await mount([exercise('plain-bench', [false])], 0, { routines: [rt('A', 'Push'), rt('B', 'Pull', 'two')], active: { routineIds: ['A', 'B'] } })
-    expect(cards().map(c => c.textContent)).toEqual(['Pulltwo'])
+    expect(cards().map(c => [c.querySelector('.wk-rnote-t').textContent, c.querySelector('.wk-rnote-b').textContent])).toEqual([['Pull', 'two']])
   })
   it('a clipped note is a button that opens it', async () => {
     installDom()   // linkedom's prototypes are shared, so this stub is still there when mount renders
@@ -4193,8 +4196,10 @@ describe('routine note at the top of the workout', () => {
       const b = cards()[0]
       expect(b.tagName).toBe('BUTTON')
       expect(b.getAttribute('aria-expanded')).toBe('false')
+      expect(b.querySelector('.wk-rnote-ch')?.classList.contains('open')).toBe(false)
       await act(async () => { b.click() })
       expect(cards()[0].getAttribute('aria-expanded')).toBe('true')
+      expect(cards()[0].querySelector('.wk-rnote-ch')?.classList.contains('open')).toBe(true)
     } finally {
       for (const [k, d] of [['scrollHeight', sh], ['clientHeight', ch]]) { if (d) Object.defineProperty(proto, k, d); else delete proto[k] }
     }

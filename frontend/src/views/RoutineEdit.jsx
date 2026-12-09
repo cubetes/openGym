@@ -388,6 +388,17 @@ export default function RoutineEdit() {
   const update = useStore(s => s.update)
   const toast = useUI(s => s.toast)
   const r = S.routines.find(x => x.id === id)
+  const noteRef = useRef(null)
+  const [noteLen, setNoteLen] = useState(() => routineNoteOf(r).length)
+  const syncNoteHeight = el => {
+    if (!el) return
+    el.style.height = 'auto'
+    el.style.height = Math.min(Math.max(el.scrollHeight, 68), 260) + 'px'
+  }
+  useLayoutEffect(() => {
+    syncNoteHeight(noteRef.current)
+    setNoteLen(routineNoteOf(r).length)
+  }, [id])
   useEffect(() => { if (!r) nav('/plan') }, [!!r])
   // Editing here has no explicit "save" — every field change persists immediately. A single
   // auto-backup on the way out (not per keystroke) covers the whole editing session, deletion
@@ -530,16 +541,26 @@ export default function RoutineEdit() {
     </div>
 
     {/* How to run this routine: shown at the top of the workout (lib/routine-note.js). */}
-    <label className="muted small" htmlFor="routine-note" style={{ display: 'block', marginBottom: 4 }}>{t('Routine note')}</label>
-    <textarea id="routine-note" className="input" maxLength={ROUTINE_NOTE_MAX}
-      placeholder={t('How to run this routine. Shown at the top of the workout.')} defaultValue={routineNoteOf(r)}
-      style={{ marginBottom: 16 }}
-      onChange={e => update(s => {
-        const routine = s.routines.find(x => x.id === id)
-        const note = cleanRoutineNote(e.target.value)
-        if (note) routine.note = note
-        else delete routine.note
-      })} />
+    <div className="rnote-edit-wrap">
+      <div className="rnote-edit-hd">
+        <label className="sect-t" htmlFor="routine-note">{t('Routine note')}</label>
+        {noteLen >= 700 && <span className="rnote-edit-cnt">{noteLen} / {ROUTINE_NOTE_MAX}</span>}
+      </div>
+      <div className="rnote-edit">
+        <textarea key={id} id="routine-note" ref={noteRef} className="rnote-area" rows={2} maxLength={ROUTINE_NOTE_MAX}
+          placeholder={t('How to run this routine. Shown at the top of the workout.')} defaultValue={routineNoteOf(r)}
+          onChange={e => {
+            syncNoteHeight(e.target)
+            const note = cleanRoutineNote(e.target.value)
+            setNoteLen(note.length)
+            update(s => {
+              const routine = s.routines.find(x => x.id === id)
+              if (note) routine.note = note
+              else delete routine.note
+            })
+          }} />
+      </div>
+    </div>
 
     <div className="sect-b" style={{ marginBottom: 16 }}>
       <SelectRow icon="chartLine" title={t('Progression')} sheetTitle={t('Progression')}

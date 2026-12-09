@@ -540,7 +540,7 @@ function Routines({ S, update, nav }) {
           const rNote = routineNoteOf(r)
           const row = <div className="item plan-routine" {...tappable(() => nav('/plan/r/' + r.id))}>
             <span className="lrow-i"><Icon name={glyphOf(r.emoji)} /></span>
-            <div className="grow"><div className="tt">{isFavRoutine(r) && <Icon name="starFill" className="fav-star" />}{r.name}</div><div className="ss">{sub(r)}</div>{rNote && <div className="ss plan-rnote">{rNote}</div>}</div>
+            <div className="grow"><div className="tt">{isFavRoutine(r) && <Icon name="starFill" className="fav-star" />}{r.name}</div><div className="ss">{sub(r)}</div>{rNote && <div className="ss plan-rnote"><Icon name="clipboard" className="plan-rnote-i" /><span>{rNote}</span></div>}</div>
             <MiniBodyMap routines={[r]} body={S.body} />
             <Icon name="chevronRight" className="chev" /></div>
           // Swipe (v1.3.11, Settings → Swipe actions): toward the start deletes with an Undo,
