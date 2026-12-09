@@ -59,13 +59,14 @@ vi.mock('../lib/coach-local.js', () => ({
 }))
 vi.mock('./MobileOnboarding.jsx', () => ({ ConnectSheet: () => <div className="connect-sheet" /> }))
 
-let host, root
+let host, root, sheetHost, sheetRoot
+const closeSheet = () => { if (sheetRoot) act(() => { sheetRoot.render(null) }) }
 beforeEach(() => {
   mocks.mobile = true
   mocks.user = { uid: 'u1', name: 'Ana' }
   mocks.config = { coach: { enabled: true } }
   mocks.coachLocal = null
-  mocks.nav.mockReset(); mocks.toast.mockReset(); mocks.openSheet.mockReset()
+  mocks.nav.mockReset(); mocks.toast.mockReset()
   mocks.setCoachLocal.mockReset().mockResolvedValue(undefined)
   mocks.refreshConfig.mockReset()
   vi.mocked(getApiKey).mockReset().mockResolvedValue(null)
@@ -74,13 +75,18 @@ beforeEach(() => {
   vi.mocked(localModels).mockReset().mockResolvedValue({ ok: true, models: [] })
   vi.mocked(localForget).mockReset().mockResolvedValue({ ok: true })
   host = document.createElement('div'); document.body.appendChild(host); root = createRoot(host)
+  sheetHost = document.createElement('div'); sheetHost.className = 'sheet'; document.body.appendChild(sheetHost); sheetRoot = createRoot(sheetHost)
+  mocks.openSheet.mockReset().mockImplementation(fn => {
+    act(() => { sheetRoot.render(fn(closeSheet)) })
+  })
 })
-afterEach(() => { act(() => root.unmount()); host.remove() })
+afterEach(() => { act(() => { root.unmount(); sheetRoot.unmount() }); host.remove(); sheetHost.remove() })
 
 const mount = async () => { await act(async () => { root.render(<CoachSetup />) }) }
 const settle = async () => { await act(async () => { for (let i = 0; i < 6; i++) await Promise.resolve() }) }
 
 const all = sel => [...host.querySelectorAll(sel)]
+const sect = title => all('.sect').find(s => s.querySelector('.sect-t')?.textContent === title)
 const rowTitled = title => all('.lrow').find(r => r.querySelector('.lrow-t')?.textContent === title)
 const btn = text => all('.btn').find(b => b.textContent.trim() === text)
 // A provider is a big card (its title) or, for the less common ones, a chip.
@@ -91,11 +97,12 @@ const typeIn = (el, value) => act(() => {
   Object.getOwnPropertyDescriptor(el.constructor.prototype, 'value').set.call(el, value)
   el.dispatchEvent(new Event('input', { bubbles: true }))
 })
-const pickModel = value => act(() => {
-  const el = host.querySelector('select')
-  Object.getOwnPropertyDescriptor(el.constructor.prototype, 'value').set.call(el, value)
-  el.dispatchEvent(new Event('change', { bubbles: true }))
-})
+const openModels = () => click(sect('Model')?.querySelector('.lrow'))
+const pickModel = value => {
+  const item = [...sheetHost.querySelectorAll('.lrow')].find(b => b.querySelector('.lrow-t')?.textContent === value)
+  expect(item).toBeTruthy()
+  return act(() => item.click())
+}
 const openByok = async () => { await click(rowTitled('Bring my own API key')) }
 
 describe('CoachSetup — where it runs at all', () => {
@@ -141,11 +148,11 @@ describe('CoachSetup — "use my self-hosted openGym"', () => {
     mocks.config = { coach: { enabled: false } }
     await mount()
     const row = rowTitled('Use my self-hosted openGym')
-    expect(row.textContent).toContain('Your server has no Coach enabled')
+    expect(row.textContent).toContain('Not enabled on your server')
     await click(row)
     expect(mocks.setCoachLocal).not.toHaveBeenCalled()
     expect(mocks.nav).not.toHaveBeenCalled()
-    expect(host.querySelector('.card').textContent).toContain('Ask its admin, or bring your own key below')
+    expect(host.querySelector('.card').textContent).toContain('Ask its admin, or use your own key below')
   })
 
   it('says it is still asking while the server has not answered yet', async () => {
@@ -187,10 +194,10 @@ describe('CoachSetup — bringing your own key', () => {
 
   it('names every category the payload is built from, in that order, and where it would go', async () => {
     await mount(); await openByok()
-    const section = all('.sect').find(s => s.querySelector('.sect-t')?.textContent === 'What leaves this phone')
+    const section = sect('What leaves this phone')
     expect([...section.querySelectorAll('.lrow-t')].map(t => t.textContent))
       .toEqual(DATA_CATEGORIES.map(k => CATEGORY_TEXT[k]()[0]))
-    expect(host.textContent).toContain('Each request goes straight to api.anthropic.com with your key')
+    expect(host.textContent).toContain('Sent straight to api.anthropic.com with your key')
   })
 
   it('shows an endpoint field only for the OpenAI-compatible provider', async () => {
@@ -200,9 +207,9 @@ describe('CoachSetup — bringing your own key', () => {
     expect(host.textContent).toContain('Endpoint')
     expect(field('text').getAttribute('placeholder')).toBe('https://ollama.example.com')
     // With nothing typed there is no host to name, so the line falls back to the provider.
-    expect(host.textContent).toContain('Each request goes straight to OpenAI-compatible endpoint with your key')
+    expect(host.textContent).toContain('Sent straight to OpenAI-compatible endpoint with your key')
     typeIn(field('text'), 'https://ollama.lan:11434')
-    expect(host.textContent).toContain('Each request goes straight to ollama.lan:11434 with your key')
+    expect(host.textContent).toContain('Sent straight to ollama.lan:11434 with your key')
   })
 
   it('refuses to reach out with no key, and never loads the pipeline to find out', async () => {
@@ -285,19 +292,34 @@ describe('CoachSetup — listing the models', () => {
 
     expect(all('.card .small').map(s => s.textContent))
       .toEqual(['Loading the exercise catalogue…', 'Checking the endpoint…', 'Ready'])
-    const select = host.querySelector('select')
-    expect([...select.options].map(o => o.value)).toEqual(['', 'claude-opus-5', 'claude-haiku-4'])
-    expect(select.value).toBe('claude-opus-5')
+    expect(sect('Model').querySelector('.lrow-t').textContent).toBe('claude-opus-5')
+    await openModels()
+    expect([...sheetHost.querySelectorAll('.lrow-t')].map(o => o.textContent)).toEqual(['claude-opus-5', 'claude-haiku-4'])
+    expect(sheetHost.querySelector('.lrow-s').textContent).toBe('Default')
     expect(btn('Save and use the Coach')).toBeTruthy()
     expect(btn('Test it')).toBeTruthy()                 // still there, to re-list
+  })
+
+  it('filters models with search when more than 8 are returned', async () => {
+    const many = Array.from({ length: 10 }, (_, i) => `model-${i + 1}`)
+    vi.mocked(localModels).mockResolvedValue({ ok: true, models: many })
+    await withKey()
+    await click(btn('Test it')); await settle()
+    await openModels()
+    const search = sheetHost.querySelector('input')
+    expect(search).toBeTruthy()
+    typeIn(search, 'model-10')
+    expect([...sheetHost.querySelectorAll('.lrow-t')].map(o => o.textContent)).toEqual(['model-10'])
+    typeIn(search, 'nope-xyz')
+    expect(sheetHost.querySelector('.empty').textContent).toContain('Nothing matches that')
   })
 
   it('leaves the model unchosen when the endpoint does not serve the default', async () => {
     vi.mocked(localModels).mockResolvedValue({ ok: true, models: ['qwen3-27b'] })
     await withKey()
     await click(btn('Test it')); await settle()
-    expect(host.querySelector('select').value).toBe('')
-    expect(host.querySelector('select option').textContent).toBe('(claude-opus-5)')
+    expect(sect('Model').querySelector('.lrow-t').textContent).toBe('Pick a model')
+    expect(sect('Model').querySelector('.lrow-s').textContent).toBe('Tap to choose')
   })
 
   it('an endpoint that will not answer clears the progress and says why', async () => {
@@ -306,7 +328,7 @@ describe('CoachSetup — listing the models', () => {
     await click(btn('Test it')); await settle()
     expect(mocks.toast).toHaveBeenCalledWith('Could not reach the provider: connection refused')
     expect(host.querySelector('.card')).toBe(null)
-    expect(host.querySelector('select')).toBe(null)
+    expect(sect('Model')).toBeUndefined()
     expect(btn('Test it').disabled).toBe(false)          // and you can try again
   })
 
@@ -329,16 +351,16 @@ describe('CoachSetup — listing the models', () => {
     vi.mocked(localModels).mockResolvedValue({ ok: true, models: ['claude-opus-5'] })
     await withKey()
     await click(btn('Test it')); await settle()
-    expect(host.querySelector('select')).toBeTruthy()
+    expect(sect('Model')).toBeTruthy()
 
     await click(chip('Google Gemini'))
-    expect(host.querySelector('select')).toBe(null)
+    expect(sect('Model')).toBeUndefined()
     expect(btn('Save and use the Coach')).toBeUndefined()
 
     vi.mocked(localModels).mockResolvedValue({ ok: true, models: [HTTP_PROVIDERS.gemini.defaultModel] })
     await click(btn('Test it')); await settle()
     expect(localModels).toHaveBeenLastCalledWith({ provider: 'gemini', baseUrl: null }, 'sk-1')
-    expect(host.querySelector('select').value).toBe(HTTP_PROVIDERS.gemini.defaultModel)
+    expect(sect('Model').querySelector('.lrow-t').textContent).toBe(HTTP_PROVIDERS.gemini.defaultModel)
   })
 })
 
@@ -363,7 +385,8 @@ describe('CoachSetup — saving', () => {
 
   it('normalises the endpoint it saves for a compatible provider, and saves the model you pick', async () => {
     await listed('compatible', ['qwen3-27b', 'llama-3.3'], { key: null, baseUrl: 'https://ollama.lan:11434//' })
-    pickModel('llama-3.3')
+    await openModels()
+    await pickModel('llama-3.3')
     await click(btn('Save and use the Coach')); await settle()
     expect(mocks.setCoachLocal).toHaveBeenCalledWith({
       mode: 'byok', provider: 'compatible', model: 'llama-3.3', baseUrl: 'https://ollama.lan:11434'
@@ -395,7 +418,8 @@ describe('CoachSetup — saving', () => {
   // with the phone pointed at nothing.
   it('refuses on Save the same endpoint it refused on List models', async () => {
     await listed('compatible', ['qwen3-27b'], { key: null, baseUrl: 'https://ollama.lan:11434' })
-    pickModel('qwen3-27b')
+    await openModels()
+    await pickModel('qwen3-27b')
     typeIn(field('text'), 'ollama.lan')
     await click(btn('Save and use the Coach')); await settle()
     expect(mocks.toast).toHaveBeenCalledWith('not a valid URL')
@@ -407,7 +431,8 @@ describe('CoachSetup — saving', () => {
     // The same hole as above in the one shape the validator lets through: empty. Cleared after
     // listing, Save would have written `baseUrl: null` and pointed the phone at nothing.
     await listed('compatible', ['qwen3-27b'], { key: null, baseUrl: 'https://ollama.lan:11434' })
-    pickModel('qwen3-27b')
+    await openModels()
+    await pickModel('qwen3-27b')
     typeIn(field('text'), '')
     await click(btn('Save and use the Coach')); await settle()
     expect(mocks.toast).toHaveBeenCalledWith('Enter the endpoint URL')
@@ -441,20 +466,20 @@ describe('CoachSetup — turning it off', () => {
   it('offers the control only once the Coach is actually on', async () => {
     await mount()
     expect(rowTitled('Turn the Coach off on this phone')).toBeUndefined()
-    expect(host.textContent).toContain('Off. Choose how the Coach should run.')
+    expect(host.textContent).toContain('Not set up yet.')
   })
 
   it('says which way it is running now', async () => {
     mocks.coachLocal = { mode: 'server' }
     await mount()
-    expect(host.textContent).toContain('Runs on your openGym server')
+    expect(host.textContent).toContain('Running on your server.')
     expect(rowTitled('Turn the Coach off on this phone')).toBeTruthy()
   })
 
   it('forgets the key, the mode and everything the pipeline was holding', async () => {
     mocks.coachLocal = { mode: 'byok', provider: 'openai', model: 'gpt-5.6' }
     await mount()
-    expect(host.textContent).toContain('Runs on this phone with your own API key')
+    expect(host.textContent).toContain('Running on this phone with your key.')
 
     await click(rowTitled('Turn the Coach off on this phone')); await settle()
     expect(clearApiKey).toHaveBeenCalledTimes(1)
@@ -464,6 +489,16 @@ describe('CoachSetup — turning it off', () => {
     expect(mocks.nav).not.toHaveBeenCalled()                          // you stay on the screen
   })
 
+  it('collapses What leaves this phone by default once configured and expands on tap', async () => {
+    mocks.coachLocal = { mode: 'byok', provider: 'gemini', model: 'gemini-3.8-flash' }
+    await mount(); await openByok()
+    const priv = sect('What leaves this phone')
+    expect(priv.querySelectorAll('.lrow-t')).toHaveLength(0)
+    await click(priv.querySelector('.cs-priv-tog'))
+    expect([...priv.querySelectorAll('.lrow-t')].map(el => el.textContent))
+      .toEqual(DATA_CATEGORIES.map(k => CATEGORY_TEXT[k]()[0]))
+  })
+
   it('starts the key picker on the provider the phone was already using', async () => {
     mocks.coachLocal = { mode: 'byok', provider: 'openai', model: 'gpt-5.6' }
     await mount(); await openByok()
@@ -471,21 +506,22 @@ describe('CoachSetup — turning it off', () => {
     expect(field('password').getAttribute('placeholder')).toBe('sk-…')
   })
 
-  it('shows the active model upfront and lets the user switch models in one tap using the saved key', async () => {
+  it('shows the active model upfront and switches models immediately in one sheet flow', async () => {
     vi.mocked(getApiKey).mockResolvedValue('sk-gemini-saved')
     mocks.coachLocal = { mode: 'byok', provider: 'gemini', model: 'gemini-3.8-flash' }
     await mount()
-    expect(host.textContent).toContain('Active model')
-    expect(host.textContent).toContain('Google Gemini · gemini-3.8-flash')
+    const top = sect('Active model')
+    expect(top.querySelector('.lrow-t').textContent).toBe('gemini-3.8-flash')
+    expect(top.querySelector('.lrow-s').textContent).toBe('Google Gemini')
     expect(localModels).not.toHaveBeenCalled()
 
     vi.mocked(localModels).mockResolvedValue({ ok: true, models: ['gemini-3.8-flash', 'gemini-2.5-flash'] })
     await click(btn('Change')); await settle()
     expect(localModels).toHaveBeenCalledWith({ provider: 'gemini', baseUrl: null }, 'sk-gemini-saved')
-    expect(host.querySelector('select').value).toBe('gemini-3.8-flash')
-    pickModel('gemini-2.5-flash')
-    await click(btn('Save and use the Coach')); await settle()
+    expect(mocks.openSheet).toHaveBeenCalledTimes(1)
+    await pickModel('gemini-2.5-flash'); await settle()
     expect(mocks.setCoachLocal).toHaveBeenCalledWith({ mode: 'byok', provider: 'gemini', model: 'gemini-2.5-flash', baseUrl: null })
+    expect(mocks.toast).toHaveBeenCalledWith('Switched to gemini-2.5-flash.')
     expect(setApiKey).not.toHaveBeenCalled()
   })
 
@@ -516,14 +552,15 @@ describe('CoachSetup — turning it off', () => {
     typeIn(field('text'), 'https://ollama.lan:11434')
     vi.mocked(localModels).mockResolvedValueOnce({ ok: true, models: ['qwen3-27b'] })
     await click(btn('Test it')); await settle()
-    expect(host.querySelector('select').value).toBe('')
-    pickModel('qwen3-27b')
+    expect(sect('Model').querySelector('.lrow-t').textContent).toBe('Pick a model')
+    await openModels()
+    await pickModel('qwen3-27b')
     expect(btn('Save and use the Coach')).toBeTruthy()
 
     vi.mocked(localModels).mockResolvedValueOnce({ ok: false, error: 'rate limited' })
     await click(btn('Change')); await settle()
     expect(chip('Google Gemini').classList.contains('on')).toBe(true)
-    expect(host.querySelector('select')).toBe(null)
+    expect(sect('Model')).toBeUndefined()
     expect(btn('Save and use the Coach')).toBeUndefined()
   })
 
@@ -539,8 +576,7 @@ describe('CoachSetup — turning it off', () => {
     await click(btn('Change')); await settle()
     expect(localModels).toHaveBeenCalledWith({ provider: 'gemini', baseUrl: null }, 'sk-gemini-saved')
     expect(field('password').value).toBe('')
-    pickModel('gemini-2.5-flash')
-    await click(btn('Save and use the Coach')); await settle()
+    await pickModel('gemini-2.5-flash'); await settle()
     expect(mocks.setCoachLocal).toHaveBeenCalledWith({ mode: 'byok', provider: 'gemini', model: 'gemini-2.5-flash', baseUrl: null })
     expect(setApiKey).not.toHaveBeenCalled()
   })

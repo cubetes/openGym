@@ -316,18 +316,48 @@
 .pcard-chg-m{margin-top:4px;line-height:1.4}
 .adapt-reasons .chip{text-transform:none}
 
-/* The Coach setup's provider cards (views/CoachSetup.jsx): big, tappable, one line each. */
-.cs-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;padding:10px 12px 6px}
-.cs-card{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-height:104px;padding:14px;text-align:start;border-radius:14px;background:var(--surface-2);border:1.5px solid transparent;color:var(--label);font:inherit;cursor:pointer;transition:transform 140ms cubic-bezier(.23,1,.32,1),border-color 160ms ease,background-color 160ms ease}
+/* The Coach setup's provider cards (views/CoachSetup.jsx): balanced 2x2 cloud grid + full-width local card. */
+.cs-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:12px 12px 6px}
+@media (max-width:340px){.cs-cards{grid-template-columns:1fr}}
+.cs-card{display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-height:94px;padding:13px;text-align:start;border-radius:14px;background:var(--surface-2);border:1.5px solid transparent;color:var(--label);font:inherit;cursor:pointer;transition:transform 140ms cubic-bezier(.23,1,.32,1),border-color 160ms ease,background-color 160ms ease}
+.cs-card.wide{grid-column:1 / -1;min-height:0;flex-direction:row;align-items:center;gap:12px}
+.cs-card-b{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
 .cs-card:active{transform:scale(.97)}
 .cs-card.on{border-color:var(--acc);background:var(--acc-soft)}
 .cs-card:disabled{opacity:.55}
-.cs-card-i{font-size:22px;line-height:1}
+.cs-card-i{font-size:18px;line-height:1;display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:9px;background:color-mix(in srgb,currentColor 13%,transparent);flex-shrink:0}
 .cs-card-t{font-weight:600;font-size:var(--fs-body)}
 .cs-card-s{font-size:var(--fs-footnote);color:var(--label-2);line-height:1.35}
 @media (prefers-reduced-motion:reduce){.cs-card{transition:border-color 160ms ease,background-color 160ms ease}.cs-card:active{transform:none}}
+.cs-more{display:flex;flex-wrap:wrap;gap:7px;padding:6px 12px 12px}
+.cs-more .chip{border:1px solid var(--sep);background:var(--surface-2)}
+.cs-more .chip.on{border-color:var(--acc);background:var(--acc-soft)}
+.cs-priv-list{padding:2px 0}
+.cs-priv-item{display:flex;align-items:flex-start;gap:12px;padding:10px 14px;border-bottom:.5px solid var(--sep)}
+.cs-priv-item:last-child{border-bottom:none}
+.cs-priv-i{width:28px;height:28px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;font-size:15px;flex-shrink:0;margin-top:2px;background:color-mix(in srgb,currentColor 14%,transparent)}
+.cs-priv-b{min-width:0;flex:1}
+.cs-priv-tog{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 14px;background:none;border:0;color:var(--label);font:inherit;text-align:start;cursor:pointer;transition:background-color var(--fast) var(--ease)}
+.cs-priv-tog:active{background:var(--press-fill)}
+.cs-priv-tog-t{font-size:var(--fs-footnote);color:var(--label-2)}
+.cs-priv-ch{display:inline-flex;color:var(--label-2);transition:transform 180ms var(--ease)}
+.cs-priv-tog[aria-expanded="true"] .cs-priv-ch{transform:rotate(180deg)}
+.cs-mlist{display:flex;flex-direction:column}
+.cs-tier{font-size:var(--fs-caption);font-weight:600;padding:2px 7px;border-radius:999px;background:color-mix(in srgb,var(--label) 10%,transparent);color:var(--label-2);margin-inline-end:6px;flex-shrink:0}
+.cs-tier.free{background:color-mix(in srgb,var(--green) 16%,transparent);color:var(--green-ink,var(--green))}
+.cs-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
 .cs-ok{display:flex;align-items:center;gap:8px;margin:0 0 18px;padding:12px 14px;border-radius:12px;background:var(--surface);background:color-mix(in srgb,var(--green) 14%,transparent);color:var(--label);font-weight:500}
 .cs-ok svg{color:var(--green)}
+@media (prefers-reduced-motion:no-preference){
+  .cs-byok{animation:cs-in 220ms var(--ease-out)}
+  .cs-priv-list{animation:cs-priv-in 200ms var(--ease-out)}
+  .cs-ok{animation:cs-ok-in 220ms var(--ease-out)}
+  .cs-ok svg{animation:cs-ok-icon 220ms var(--ease-out)}
+}
+@keyframes cs-in{from{opacity:0;transform:translateY(-4px) scale(.985)}}
+@keyframes cs-priv-in{from{opacity:0;transform:translateY(-4px)}}
+@keyframes cs-ok-in{from{opacity:0;transform:translateY(4px) scale(.97)}}
+@keyframes cs-ok-icon{from{transform:scale(.85)}}
 
 /* The MCP connector's consent screen (views/Connect.jsx). */
 .connect{padding-top:24px}
