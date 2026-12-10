@@ -11,7 +11,7 @@ import { todayISO } from '../lib/format.js'
 // The chat is where a plan is imported. These pin that the Import button applies the pending
 // plan through the store, writes the decision into the thread, and leaves today startable.
 const mocks = vi.hoisted(() => {
-  const state = { S: null, pending: null, job: null, community: false, maxMessageLen: 2200, nav: vi.fn(), toast: vi.fn(), openSheet: vi.fn(), refresh: vi.fn() }
+  const state = { S: null, pending: null, job: null, last: null, community: false, maxMessageLen: 2200, nav: vi.fn(), toast: vi.fn(), openSheet: vi.fn(), refresh: vi.fn() }
   state.storeSnapshot = () => ({
     S: state.S,
     user: { id: 'u1' },
@@ -36,7 +36,7 @@ vi.mock('../store/useUI.js', () => {
 })
 vi.mock('react-router-dom', () => ({ useNavigate: () => mocks.nav }))
 vi.mock('../lib/coach-api.js', () => ({
-  useCoachStatus: () => ({ pending: mocks.pending, job: mocks.job, cap: null, loading: false, lastError: null, last: null, refresh: mocks.refresh, maxMessageLen: mocks.maxMessageLen }),
+  useCoachStatus: () => ({ pending: mocks.pending, job: mocks.job, cap: null, loading: false, lastError: null, last: mocks.last, refresh: mocks.refresh, maxMessageLen: mocks.maxMessageLen }),
   resolvePending: vi.fn(() => Promise.resolve({})),
   refinePlan: vi.fn(() => Promise.resolve({})),
   requestReview: vi.fn(() => Promise.resolve({})),
@@ -95,10 +95,11 @@ function installDom() {
   root = createRoot(container)
 }
 
-async function mount(pending, job = null, { community = false, S = state() } = {}) {
+async function mount(pending, job = null, { community = false, S = state(), last = null } = {}) {
   mocks.S = S
   mocks.pending = pending
   mocks.job = job
+  mocks.last = last
   mocks.community = community
   installDom()
   await act(async () => { root.render(React.createElement(CoachChat)) })
@@ -165,11 +166,12 @@ describe('the Coach chat', () => {
     expect(mocks.S.coach.chat.at(-1).text).toContain('Your week is unchanged')
   })
 
-  it('shows the typing bubble with an estimate while a job runs, and disables the composer', async () => {
+  it('shows the waiting card with an estimate while a job runs, and disables sending while allowing drafting', async () => {
     await mount(null, { id: 'j1', kind: 'create', state: 'running', startedAt: Date.now() })
-    expect(container.querySelector('.typing')).toBeTruthy()
-    expect(container.textContent).toContain('usually takes')
-    expect(container.querySelector('.composer textarea').disabled).toBe(true)
+    expect(container.querySelector('.cwait-card')).toBeTruthy()
+    expect(container.textContent).toContain('Usually 1 to 2 min')
+    expect(container.querySelector('.composer textarea').disabled).toBe(false)
+    expect(container.querySelector('.composer .send').disabled).toBe(true)
   })
 
   it('caps the composer at the admin\'s configured message length, not the old 1000-char default (issue #267)', async () => {
@@ -277,12 +279,42 @@ describe('the Coach chat', () => {
     expect(byText(/^Compare$/)).toBeTruthy()
   })
 
-  it('shows live stage updates while a job runs', async () => {
+  it('shows live stage updates while a job runs without leaking HTTP codes or putting the clock in the live region', async () => {
     await mount(null, {
       id: 'j2', kind: 'review', state: 'running', startedAt: Date.now() - 12000,
-      stage: { stage: 'retrying', provider: 'Google Gemini', status: 503, attempt: 2, maxAttempts: 3 }
+      stage: { stage: 'retrying', provider: 'Google Gemini', model: 'gemini-2.5-flash', status: 503, attempt: 2, maxAttempts: 3 }
     })
-    expect(container.textContent).toContain('Google Gemini was busy (503). Retrying (2 of 3)…')
-    expect(container.textContent).toContain('0:1')
+    expect(container.querySelector('.chat-st.warn')?.textContent).toBe('Retrying…')
+    expect(container.querySelector('[role="status"]')?.textContent).toBe('Google Gemini is busy. Retry 2 of 3')
+    expect(container.querySelector('.cwait-model')?.textContent).toBe('gemini-2.5-flash')
+    expect(container.querySelector('.cwait-clock')?.textContent).toContain('0:1')
+    expect(container.textContent).not.toContain('503')
+  })
+
+  it('keeps the composer editable while waiting and shows the provider and model on sending', async () => {
+    await mount(null, {
+      id: 'j3', kind: 'review', state: 'running', startedAt: Date.now() - 4000,
+      stage: { stage: 'sending', provider: 'Google Gemini', model: 'gemini-2.5-flash', attempt: 1 }
+    })
+    expect(container.querySelector('.chat-st.live')?.textContent).toBe('Working…')
+    expect(container.querySelector('[role="status"]')?.textContent).toBe('Waiting on Google Gemini')
+    expect(container.querySelector('.cwait-model')?.textContent).toBe('gemini-2.5-flash')
+    expect(container.querySelector('textarea')?.disabled).toBe(false)
+  })
+
+  it('appends a quiet cancelled line when a running job is cancelled, even while a proposal is pending', async () => {
+    const s = state()
+    await mount({ id: 'p1', kind: 'create', bundle: bundle(everyDay) }, { id: 'j4', kind: 'create', state: 'running', startedAt: Date.now() - 5000 }, { S: s })
+    mocks.job = null
+    mocks.last = { id: 'j4', kind: 'create', outcome: 'cancelled', at: Date.now() }
+    await act(async () => { root.render(React.createElement(CoachChat)) })
+    await act(async () => { root.render(React.createElement(CoachChat)) })
+    expect(container.querySelector('.msg-sys')?.textContent).toBe('Cancelled. Nothing changed.')
+    expect(s.coach.chat.filter(m => m.kind === 'cancelled')).toHaveLength(1)
+  })
+
+  it('uses the provider fallback on server sending stages without st.provider', async () => {
+    await mount(null, { id: 'j5', kind: 'review', state: 'running', startedAt: Date.now() - 3000, stage: { stage: 'sending' } })
+    expect(container.querySelector('[role="status"]')?.textContent).toBe('Waiting on the AI provider')
   })
 })

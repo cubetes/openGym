@@ -4714,7 +4714,26 @@ export const PT_BR_OVERRIDES = {
   "Switched to {0}.": "Trocado para {0}.",
   "Tap Create API key and copy it.": "Toque em Create API key e copie.",
   "Tap to choose": "Toque para escolher",
-  "Works with Max, Ultra and Team. Link Console under Billing on claude.ai.": "Funciona com Max, Ultra e Team. Vincule o Console em Billing no claude.ai."
+  "Works with Max, Ultra and Team. Link Console under Billing on claude.ai.": "Funciona com Max, Ultra e Team. Vincule o Console em Billing no claude.ai.",
+  "Working…": "Trabalhando…",
+  "Retrying…": "Tentando de novo…",
+  "Starting…": "Iniciando…",
+  "Waiting on {0}": "Aguardando {0}",
+  "{0} is busy. Retry {1} of {2}": "{0} está ocupado. Tentativa {1} de {2}",
+  "Connection lost. Retry {0} of {1}": "Conexão perdida. Tentativa {0} de {1}",
+  "Checking answer…": "Verificando a resposta…",
+  "Refining answer…": "Refinando a resposta…",
+  "Trying again shortly": "Tentando de novo em breve",
+  "Taking longer than usual…": "Demorando mais que o normal…",
+  "Usually under 1 min": "Costuma levar menos de 1 min",
+  "Usually ~{0} min": "Costuma levar ~{0} min",
+  "Usually 1 to 2 min": "Costuma levar 1 a 2 min",
+  "Local models can take longer": "Modelos locais podem demorar mais",
+  "Keep openGym open": "Mantenha o openGym aberto",
+  "Safe to leave. Runs in the background.": "Pode sair. Continua em segundo plano.",
+  "Stopping…": "Parando…",
+  "Finishing up…": "Finalizando…",
+  "Cancelled. Nothing changed.": "Cancelado. Nada mudou.",
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }
