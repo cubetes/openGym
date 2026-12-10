@@ -6520,4 +6520,6 @@ export default {
   "{0} daily · {1} tokens": "하루 {0}회 · {1} 토큰",
   "Next set, countdowns and records": "다음 세트, 카운트다운 및 기록",
   "Turn on Trainer mode to write and play AI Coach lines for your routines.": "루틴에 맞는 AI 코치 멘트를 작성하고 재생하려면 트레이너 모드를 켜세요.",
+  "Hiding in {0}s": "{0}초 후 숨김",
+  "Muted": "음소거",
 }

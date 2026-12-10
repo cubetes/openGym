@@ -6517,4 +6517,6 @@ export default {
   "{0} daily · {1} tokens": "{0} на день · {1} токенів",
   "Next set, countdowns and records": "Наступний підхід, відлік і рекорди",
   "Turn on Trainer mode to write and play AI Coach lines for your routines.": "Увімкніть режим тренера, щоб створювати та озвучувати фрази ШІ-тренера для ваших програм.",
+  "Hiding in {0}s": "Зникне за {0} с",
+  "Muted": "Без звуку",
 }

@@ -6486,4 +6486,6 @@ export default {
   "{0} daily · {1} tokens": "{0} denně · {1} tokenů",
   "Next set, countdowns and records": "Další série, odpočty a rekordy",
   "Turn on Trainer mode to write and play AI Coach lines for your routines.": "Zapněte režim trenéra pro psaní a přehrávání hlášek AI trenéra pro vaše tréninky.",
+  "Hiding in {0}s": "Zmizí za {0} s",
+  "Muted": "Ztlumeno",
 }

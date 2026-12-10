@@ -6520,4 +6520,6 @@ export default {
   "{0} daily · {1} tokens": "{0} al día · {1} tokens",
   "Next set, countdowns and records": "Siguiente serie, cuentas atrás y récords",
   "Turn on Trainer mode to write and play AI Coach lines for your routines.": "Activa el modo entrenador para escribir y reproducir frases del entrenador de IA en tus rutinas.",
+  "Hiding in {0}s": "Se oculta en {0} s",
+  "Muted": "Silenciado",
 }

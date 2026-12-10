@@ -6575,4 +6575,6 @@ export default {
   "{0} daily · {1} tokens": "{0} يومياً · {1} رمزاً",
   "Next set, countdowns and records": "المجموعة التالية والعد التنازلي والأرقام القياسية",
   "Turn on Trainer mode to write and play AI Coach lines for your routines.": "فعّل وضع المدرب لكتابة وتشغيل عبارات المدرب الذكي لروتيناتك.",
+  "Hiding in {0}s": "يختفي خلال {0} ث",
+  "Muted": "مكتوم",
 }

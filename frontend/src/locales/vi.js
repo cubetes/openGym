@@ -6486,4 +6486,6 @@ export default {
   "{0} daily · {1} tokens": "{0}/ngày · {1} token",
   "Next set, countdowns and records": "Hiệp tiếp theo, đếm ngược và kỷ lục",
   "Turn on Trainer mode to write and play AI Coach lines for your routines.": "Bật chế độ huấn luyện viên để tạo và phát lời nhắc của Huấn luyện viên AI cho lịch tập của bạn.",
+  "Hiding in {0}s": "Ẩn sau {0} giây",
+  "Muted": "Đã tắt tiếng",
 };

@@ -6486,4 +6486,6 @@ export default {
   "{0} daily · {1} tokens": "{0} روزانه · {1} توکن",
   "Next set, countdowns and records": "ست بعدی، شمارش معکوس و رکوردها",
   "Turn on Trainer mode to write and play AI Coach lines for your routines.": "برای نوشتن و پخش جملات مربی هوشمند در برنامه‌های خود، حالت مربی را روشن کنید.",
+  "Hiding in {0}s": "پنهان شدن تا {0} ثانیه",
+  "Muted": "بی‌صدا",
 }

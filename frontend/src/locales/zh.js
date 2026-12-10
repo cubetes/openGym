@@ -6520,4 +6520,6 @@ export default {
   "{0} daily · {1} tokens": "每天 {0} 次 · {1} tokens",
   "Next set, countdowns and records": "下一组、倒计时和个人纪录",
   "Turn on Trainer mode to write and play AI Coach lines for your routines.": "开启教练模式，为你的训练计划生成并播报 AI 教练提示语。",
+  "Hiding in {0}s": "{0} 秒后隐藏",
+  "Muted": "已静音",
 }

@@ -179,11 +179,13 @@ let clipUntil = 0   // until when a clip is playing: a line waits for it
 
 // `plain` keeps a line off the voice pill (the hold count). The pill shows first and learns after:
 // a line the phone could not say, or was muted for, shows again as silent (if still the caption).
-const voice = (S, text, { plain, ...opts } = {}) => {
+const voice = (S, text, { plain, source = null, ...opts } = {}) => {
   const speed = speechRateNum(S)
-  if (!plain) caption.show(text, { speed })
+  if (!plain) caption.show(text, { speed, ...(source ? { source } : {}) })
   Promise.resolve(speak(text, { ...voiceOpts(S), onSilent: VOICE_ON_SILENT, ...opts })).then(r => {
-    if (!plain && (r === false || r === 'muted') && useCaption.getState().text === text) caption.show(text, { silent: true, speed })
+    if (!plain && (r === false || r === 'muted') && useCaption.getState().text === text) {
+      caption.show(text, { silent: true, speed, ...(source ? { source } : {}) })
+    }
   }).catch(() => {})
 }
 const sayNow = (S, text, opts = {}) => {
@@ -196,7 +198,10 @@ const later = (fn, ms) => { const id = setTimeout(() => { waiting.delete(id); fn
 const cutWaiting = () => { waiting.forEach(clearTimeout); waiting.clear() }
 const say = (S, text, opts = {}) => {
   if (!text) return
-  if (S.active?.voiceMuted === true) { if (!opts.plain) caption.show(text, { muted: true }); return }
+  if (S.active?.voiceMuted === true) {
+    if (!opts.plain) caption.show(text, { muted: true, ...(opts.source ? { source: opts.source } : {}) })
+    return
+  }
   if (trainerOn(S)) tsaid.words += wordsIn(text) // R97: what trainer mode has said so far this workout
   if (opts.queue === false) { clipUntil = 0; freeAt = Date.now(); sayNow(S, text, opts); return }
   const wait = clipUntil - Date.now()
@@ -294,7 +299,7 @@ const briefedToday = new Set()
 // lifter's own words, so no level or style silences it.
 // `maxMs` is the room the rest leaves: under 5 s the note is not read now and stays unread, so the
 // exercise's next rest tries again (even though the exercise has begun by then).
-function noteLine(S, idx, maxMs = 30000) {
+function noteLine(S, idx, maxMs = 30000, meta = null) {
   const entry = S.active.entries[idx]
   if (!entry) return ''
   const userText = readNotesOn(S) ? (entry.target?.note || exNoteFor(S, entry.id) || '') : ''
@@ -306,7 +311,7 @@ function noteLine(S, idx, maxMs = 30000) {
   }
   if (!tsaid.coachCues.has(idx) && !started(entry) && maxMs >= 8000) {
     const cue = activeCoachScript(S)?.script?.exercises?.[entry.id]?.cue
-    if (cue) { tsaid.coachCues.add(idx); return cue }
+    if (cue) { tsaid.coachCues.add(idx); if (meta) meta.coach = true; return cue }
   }
   return ''
 }
@@ -548,7 +553,7 @@ function nextOneLine(S, entry, forIdx, row, next) {
 
 // `drop` (R97): how many optional parts the budget has taken out, in order: 1 the invite, 2 the stakes, 3 the rest offer, 4
 // "First day at this weight.", 5 the tally; 6 (the workout's words are spent) also the beat. `minimal` (R96): only the reps.
-function debriefText(S, forIdx, forSet, next, marks, long, { drop = 0, minimal = false } = {}) {
+function debriefText(S, forIdx, forSet, next, marks, long, { drop = 0, minimal = false, meta = null } = {}) {
   const entry = S.active.entries[forIdx]
   const row = entry?.sets?.[forSet]
   if (!row) return ''
@@ -610,6 +615,7 @@ function debriefText(S, forIdx, forSet, next, marks, long, { drop = 0, minimal =
   }
   if (coachText) {
     parts.push(coachText)
+    if (meta) meta.coach = true
     marks.push(() => { for (const x of usedCopy) tsaid.coachUsed.add(x) })
   }
   if (long) parts.push(nextOneLine(S, entry, forIdx, row, next)) // shorter rests say the numbers right after
@@ -721,6 +727,7 @@ export const cues = {
     if (next && level !== 'end' && !again) { try { brief = briefingText(S, next, { restSec, trainer, marks: bmarks }) } catch { /* the set line below */ } }
     // The debrief is the first thing said after the beat (a record's was said with the trophy); everything else follows it.
     let debrief = ''
+    const debriefMeta = { coach: false }
     const marks = [] // the once-per markers, set when the line is said, so a cancelled beat keeps them for the next rest
     if (trainer && !again && !wasRecord && Number.isInteger(forSet)) {
       try {
@@ -733,13 +740,15 @@ export const cues = {
         let drop = tsaid.words >= WORKOUT_WORDS ? 6 : 0
         do {
           marks.length = 0
-          debrief = debriefText(S, forIdx, forSet, next, marks, long, { drop, minimal })
+          debriefMeta.coach = false
+          debrief = debriefText(S, forIdx, forSet, next, marks, long, { drop, minimal, meta: debriefMeta })
           if (!debrief || speechMs(debrief, rate) + fixed <= room) break
         } while (++drop <= 5)
       } catch { /* the rest goes on without it */ }
     }
+    const debriefOpts = debriefMeta.coach ? { source: t('Coach') } : undefined
     // R118: the workout's last set is answered too; there is no next set, so no numbers, briefing or go.
-    if (!next) { if (debrief) afterBeat(() => { marks.forEach(f => f()); say(S, debrief) }); return }
+    if (!next) { if (debrief) afterBeat(() => { marks.forEach(f => f()); say(S, debrief, debriefOpts) }); return }
     const emit = () => {
       const m = isLastSet(S.active, next) && hasSomething(S, 'lastSet') ? 'lastSet' : 'restStart'
       // A record set's news was the record line, said when the trophy showed. "Records and the end"
@@ -761,13 +770,14 @@ export const cues = {
       if (brief) { say(S, brief); bmarks.forEach(f => f()) }
       // the room left in the rest after what is queued, less heads-up tail so nothing runs past the warning
       const roomTail = (warnSec > 0 ? warnSec + 2 : 2) * 1000
-      const note = noteLine(S, next.idx, restSec > 0 ? Math.min(30000, restSec * 1000 - Math.max(0, freeAt - Date.now()) - roomTail) : 30000)
-      if (note) say(S, note)
+      const noteMeta = { coach: false }
+      const note = noteLine(S, next.idx, restSec > 0 ? Math.min(30000, restSec * 1000 - Math.max(0, freeAt - Date.now()) - roomTail) : 30000, noteMeta)
+      if (note) say(S, note, noteMeta.coach ? { source: t('Coach') } : undefined)
       if (level === 'end' || ((news || brief) && level === 'rest')) return
       if (wasRecord && level !== 'every') return
       if (!trainer) moment(S, m) // trainer mode has no style line between sets (R81)
     }
-    if (debrief) afterBeat(() => { marks.forEach(f => f()); say(S, debrief); emit() })
+    if (debrief) afterBeat(() => { marks.forEach(f => f()); say(S, debrief, debriefOpts); emit() })
     else if (beat) beat.run.push(emit)
     else emit()
   },
@@ -831,7 +841,7 @@ export const cues = {
       const customRec = !hasClip && name && cueStyleOf(S) !== 'own'
         ? pickCoachLine(activeCoachScript(S)?.script?.record, { exercise: name }, tsaid.coachUsed)
         : ''
-      if (customRec) { say(S, [lead, customRec, tail].filter(Boolean).join(' ')); return }
+      if (customRec) { say(S, [lead, customRec, tail].filter(Boolean).join(' '), { source: t('Coach') }); return }
       if (hasSomething(S, 'record')) { if (lead) say(S, lead); moment(S, 'record'); if (tail) say(S, tail); return }
       const line = cueStyleOf(S) !== 'own' && name ? t(NEWS.record, name) : ''
       say(S, [lead, line, tail].filter(Boolean).join(' '))
@@ -871,7 +881,7 @@ export const cues = {
         if (trainer && extra) rawFacts = rawFacts.filter(f => f.kind !== 'trend4w')
         const facts = rankFacts(rawFacts, said, { max: 1, at })
         const text = startText(S, facts, { extra, trainer })
-        if (text) { say(S, text); writeSaid(noteSaid(said, usedFacts(S, facts, text), at)) }
+        if (text) { say(S, text, coachOpener ? { source: t('Coach') } : undefined); writeSaid(noteSaid(said, usedFacts(S, facts, text), at)) }
         if (cr && coachVoiceOn(S) && (!cached || cached.stale) && S?.coach?.consent?.agreedAt) {
           Promise.resolve().then(() => refreshVoiceScripts(S, { routineId: cr.id, silent: true, getState: () => readStore?.() })).catch(() => {})
         }
@@ -883,8 +893,9 @@ export const cues = {
     if (brief) { say(S, brief); bmarks.forEach(f => f()); markBriefed(S, S.active.entries.indexOf(entry), brief) }
     else say(S, setCueText(S, entry, i, { name: nameOf(entry) || null }))
     if (!brief && cueLevelOf(S) !== 'end' && cueStyleOf(S) !== 'own') { const intro = introLine(S, { idx: S.active.entries.indexOf(entry), i }); if (intro) say(S, intro) }
-    const note = noteLine(S, S.active.entries.indexOf(entry))
-    if (note) say(S, note)
+    const noteMeta = { coach: false }
+    const note = noteLine(S, S.active.entries.indexOf(entry), 30000, noteMeta)
+    if (note) say(S, note, noteMeta.coach ? { source: t('Coach') } : undefined)
     cues.prepareFixed()
   },
   /** Has the Natural voice make the lines that never change ahead (so they play at once): the
@@ -910,8 +921,9 @@ export const cues = {
     if (text) say(S, text)
     const next = nextSetAfter(S.active, forIdx)
     if (text && next && cueLevelOf(S) !== 'end' && cueStyleOf(S) !== 'own') { const intro = introLine(S, next); if (intro) say(S, intro) }
-    const note = next ? noteLine(S, next.idx) : ''
-    if (note) say(S, note)
+    const noteMeta = { coach: false }
+    const note = next ? noteLine(S, next.idx, 30000, noteMeta) : ''
+    if (note) say(S, note, noteMeta.coach ? { source: t('Coach') } : undefined)
   },
   /** The workout is being saved (sheets.jsx doFinishWorkout, before it is cleared): how long it
    *  took, the minutes the summary shows (`w`, the workout as built: its end is cut at a pause). */
@@ -940,7 +952,7 @@ export const cues = {
       const closer = trainer ? (coachCloser || (cueStyleOf(S) === 'plain' ? pickCloser(said, sameAt) : CLOSERS[cueStyleOf(S)])) : null
       const story = trainer ? finishStory(S, w) : ''
       const text = finishText(S, facts, min, closer, { story })
-      say(S, text)
+      say(S, text, coachCloser ? { source: t('Coach') } : undefined)
       const used = usedFacts(S, facts, text).filter(f => f.kind !== 'planNext') // what comes next is never cooled, so it is not noted
       const key = trainer && [closer, FACT_LINES.weekFull].find(k => k && text.endsWith(t(k)))
       writeSaid(noteSaid(said, key ? [...used, { kind: 'closer', vals: { n: key } }] : used, sameAt)) // the closer is kept so the next finish does not repeat it (R98)
@@ -954,7 +966,7 @@ export const cues = {
     if (on) { clearBeat(); cutWaiting(); freeAt = clipUntil = 0; hush() }
   },
   /** Say the last pill line again (shows, speaks, respects mute). */
-  replay() { const S = live(); const text = useCaption.getState().last; if (S && text) say(S, text) },
+  replay() { const S = live(); const { last, source } = useCaption.getState(); if (S && last) say(S, last, source ? { source } : undefined) },
   /** The count-in is over and the hold begins. */
   go() { const S = live(); if (S) say(S, t('Go!'), { queue: false, plain: true }) },
 }

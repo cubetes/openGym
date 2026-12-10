@@ -6485,4 +6485,6 @@ export default {
   "{0} daily · {1} tokens": "{0} harian · {1} token",
   "Next set, countdowns and records": "Set berikutnya, hitungan mundur, dan rekor",
   "Turn on Trainer mode to write and play AI Coach lines for your routines.": "Aktifkan mode pelatih untuk menulis dan memutar kalimat Pelatih AI bagi rutinitas Anda.",
+  "Hiding in {0}s": "Sembunyi dalam {0} dtk",
+  "Muted": "Dibisukan",
 };

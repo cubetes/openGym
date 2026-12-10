@@ -6531,4 +6531,6 @@ export default {
   "{0} daily · {1} tokens": "{0} ต่อวัน · {1} โทเค็น",
   "Next set, countdowns and records": "เซตถัดไป นับถอยหลัง และสถิติ",
   "Turn on Trainer mode to write and play AI Coach lines for your routines.": "เปิดโหมดเทรนเนอร์เพื่อสร้างและเล่นเสียงโค้ช AI สำหรับรูทีนของคุณ",
+  "Hiding in {0}s": "ซ่อนใน {0} วิ",
+  "Muted": "ปิดเสียง",
 }

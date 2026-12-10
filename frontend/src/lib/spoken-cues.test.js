@@ -2043,6 +2043,16 @@ describe('AI Coach cached voice script integration (T9)', () => {
     const wDone = { ...st.active, end: Date.now(), entries: [{ ...st.active.entries[0], sets: [set(80, 6, true), set(80, 8, true)] }] }
     cues.finished(st, wDone)
     expect(spoken()[0]).toMatch(/Closer one\.$/)
+    expect(useCaption.getState().source).toBe('Coach')
+    cues.replay()
+    expect(useCaption.getState().source).toBe('Coach')
+  })
+
+  test('built-in cues leave caption source null while Coach exercise cues pass Coach', () => {
+    const base = { ...S([entry(BENCH, [set(80, 8, true), set(80, 8)])]), cueLevel: 'rest' }
+    bindCueState(() => base)
+    cues.restStarted(0, 0, 90)
+    expect(useCaption.getState().source).toBeNull()
   })
 })
 

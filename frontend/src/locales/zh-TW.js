@@ -6513,4 +6513,6 @@ export default {
   "{0} daily · {1} tokens": "每日 {0} 次 · {1} tokens",
   "Next set, countdowns and records": "下一組、倒數與個人紀錄",
   "Turn on Trainer mode to write and play AI Coach lines for your routines.": "開啟教練模式，為你的訓練計畫生成並播報 AI 教練提示語。",
+  "Hiding in {0}s": "{0} 秒後隱藏",
+  "Muted": "已靜音",
 }

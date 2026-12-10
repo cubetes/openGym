@@ -4821,6 +4821,8 @@ export const PT_BR_OVERRIDES = {
   "openGym server": "servidor openGym",
   "this AI": "esta IA",
   "{0} daily · {1} tokens": "{0} por dia · {1} tokens",
+  "Hiding in {0}s": "Ocultando em {0} s",
+  "Muted": "Silenciado",
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

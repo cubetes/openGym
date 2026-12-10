@@ -6452,4 +6452,6 @@ export default {
   "{0} daily · {1} tokens": "1日{0}回 · {1}トークン",
   "Next set, countdowns and records": "次のセット、カウントダウン、記録",
   "Turn on Trainer mode to write and play AI Coach lines for your routines.": "トレーナーモードをオンにすると、ルーティン用のAIコーチのセリフを作成して再生できます。",
+  "Hiding in {0}s": "{0}秒後に非表示",
+  "Muted": "ミュート",
 }
