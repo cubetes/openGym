@@ -6522,4 +6522,6 @@ export default {
   "openGym server": "сервер openGym",
   "this AI": "этот AI",
   "{0} daily · {1} tokens": "{0} в день · {1} токенов",
+  "Next set, countdowns and records": "Следующий подход, отсчёт и рекорды",
+  "Turn on Trainer mode to write and play AI Coach lines for your routines.": "Включите режим тренера, чтобы создавать и озвучивать реплики ИИ-тренера для ваших программ.",
 }

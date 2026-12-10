@@ -6514,4 +6514,6 @@ export default {
   "openGym server": "openGym serveris",
   "this AI": "šis AI",
   "{0} daily · {1} tokens": "{0} per dieną · {1} žetonų",
+  "Next set, countdowns and records": "Kitas priėjimas, atgalinis skaičiavimas ir rekordai",
+  "Turn on Trainer mode to write and play AI Coach lines for your routines.": "Įjunkite trenerio režimą, kad galėtumėte kurti ir leisti DI trenerio frazes savo programoms.",
 }

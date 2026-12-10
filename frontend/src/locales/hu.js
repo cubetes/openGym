@@ -6521,4 +6521,6 @@ export default {
   "openGym server": "openGym szerver",
   "this AI": "ez az AI",
   "{0} daily · {1} tokens": "{0} naponta · {1} token",
+  "Next set, countdowns and records": "Következő sorozat, visszaszámlálás és rekordok",
+  "Turn on Trainer mode to write and play AI Coach lines for your routines.": "Kapcsold be az edző módot, hogy az AI-edző saját sorokat írhasson és mondhasson az edzéseidhez.",
 }

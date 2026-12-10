@@ -6529,4 +6529,6 @@ export default {
   "openGym server": "เซิร์ฟเวอร์ openGym",
   "this AI": "AI นี้",
   "{0} daily · {1} tokens": "{0} ต่อวัน · {1} โทเค็น",
+  "Next set, countdowns and records": "เซตถัดไป นับถอยหลัง และสถิติ",
+  "Turn on Trainer mode to write and play AI Coach lines for your routines.": "เปิดโหมดเทรนเนอร์เพื่อสร้างและเล่นเสียงโค้ช AI สำหรับรูทีนของคุณ",
 }

@@ -6518,4 +6518,6 @@ export default {
   "openGym server": "serveur openGym",
   "this AI": "cette IA",
   "{0} daily · {1} tokens": "{0}/jour · {1} jetons",
+  "Next set, countdowns and records": "Série suivante, décomptes et records",
+  "Turn on Trainer mode to write and play AI Coach lines for your routines.": "Activez le mode coach pour rédiger et lire les phrases du coach IA pour vos routines.",
 }

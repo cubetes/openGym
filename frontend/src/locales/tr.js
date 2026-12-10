@@ -6518,4 +6518,6 @@ export default {
   "openGym server": "openGym sunucusu",
   "this AI": "bu AI",
   "{0} daily · {1} tokens": "Günde {0} · {1} belirteç",
+  "Next set, countdowns and records": "Sonraki set, geri sayım ve rekorlar",
+  "Turn on Trainer mode to write and play AI Coach lines for your routines.": "Programların için yapay zekâ koç cümleleri oluşturup çalmak için antrenör modunu aç.",
 }

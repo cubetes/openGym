@@ -6518,4 +6518,6 @@ export default {
   "openGym server": "openGym 服务器",
   "this AI": "该 AI",
   "{0} daily · {1} tokens": "每天 {0} 次 · {1} tokens",
+  "Next set, countdowns and records": "下一组、倒计时和个人纪录",
+  "Turn on Trainer mode to write and play AI Coach lines for your routines.": "开启教练模式，为你的训练计划生成并播报 AI 教练提示语。",
 }

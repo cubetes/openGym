@@ -6458,4 +6458,6 @@ export default {
   "openGym server": "openGym-server",
   "this AI": "denne AI",
   "{0} daily · {1} tokens": "{0} dagligt · {1} tokens",
+  "Next set, countdowns and records": "Næste sæt, nedtælling og rekorder",
+  "Turn on Trainer mode to write and play AI Coach lines for your routines.": "Slå trænerfunktion til for at skrive og afspille AI-trænerlinjer til dine rutiner.",
 }
